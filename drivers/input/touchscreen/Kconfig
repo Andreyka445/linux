@@ -370,6 +370,17 @@ config TOUCHSCREEN_EXC3000
 	  To compile this driver as a module, choose M here: the
 	  module will be called exc3000.
 
+config TOUCHSCREEN_FT3519_I2C
+	tristate "FocalTech FT3519T I2C touchscreen"
+	depends on I2C && GPIOLIB && OF
+	select INPUT_MT
+	help
+	  Say Y here to enable the FocalTech FT3519T touchscreen used on
+	  Nothing CMF Phone 1 (nothing-tetris).
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called focaltech_tp.
+
 config TOUCHSCREEN_FUJITSU
 	tristate "Fujitsu serial touchscreen"
 	select SERIO

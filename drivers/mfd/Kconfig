@@ -634,6 +634,37 @@ config MFD_HI6421_SPMI
 	  menus in order to enable them.
 	  We communicate with the Hi6421v600 via a SPMI bus.
 
+config MFD_MT6363
+	tristate "MediaTek MT6363 SPMI PMIC"
+	depends on OF
+	depends on SPMI
+	select MFD_CORE
+	select REGMAP_SPMI
+	select IRQ_DOMAIN
+	help
+	  Enable the MediaTek MT6363 SPMI PMIC core and its nested
+	  interrupt controller. The initial implementation exposes only
+	  the PMIC power and volume-up keys.
+
+config MFD_MT6369
+	tristate "MediaTek MT6369 SPMI PMIC"
+	depends on OF
+	depends on SPMI
+	select MFD_CORE
+	select REGMAP_SPMI
+	help
+	  Enable support for the MediaTek MT6369 PMIC core on SPMI.
+	  This core exposes sub-devices such as regulators.
+
+config MFD_MT6375
+	tristate "MediaTek MT6375 PMIC"
+	depends on OF && I2C
+	select REGMAP
+	help
+	  Enable the core regmap for the MediaTek MT6375 companion PMIC.
+	  The initial implementation exposes read-only telemetry children
+	  and does not enable charger or Type-C control.
+
 config MFD_HI655X_PMIC
 	tristate "HiSilicon Hi655X series PMU/Codec IC"
 	depends on ARCH_HISI || COMPILE_TEST

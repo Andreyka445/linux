@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: GPL-2.0 OR MIT
+/*
+ * Copyright (c) 2023 MediaTek Inc.
+ */
+
+#include <dt-bindings/spmi/spmi.h>
+
+	second_pmic: second_pmic@5 {
+		compatible = "mediatek,mt6369";
+		reg = <0x5 SPMI_USID>;
+
+		mt6369_consys: mt6369-consys {
+			compatible = "mediatek,mt6369-consys";
+		};
+
+		mt6369codec: mt6369codec {
+			compatible = "mediatek,mt6369-sound";
+			mediatek,bypass-vant18 = <1>;
+			mediatek,dmic-mode = <0>;
+			mediatek,mic-type = <1 1 1>;
+		};
+
+		regulators {
+			mt6369_vbuck1: vbuck1 {
+				regulator-compatible = "VBUCK1";
+				regulator-name = "mt6369_vbuck1";
+				regulator-min-microvolt = <300000>;
+				regulator-max-microvolt = <1193750>;
+				regulator-enable-ramp-delay = <180>;
+				regulator-allowed-modes = <0 1 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vsram_core: vsram-core {
+				regulator-compatible = "VSRAM_CORE";
+				regulator-name = "mt6369_vsram_core";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1193750>;
+				regulator-enable-ramp-delay = <180>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vdigrf: vdigrf {
+				regulator-compatible = "VDIGRF";
+				regulator-name = "mt6369_vdigrf";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1193750>;
+				regulator-enable-ramp-delay = <180>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vaux18: vaux18 {
+				regulator-compatible = "VAUX18";
+				regulator-name = "mt6369_vaux18";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <3300000>;
+				regulator-enable-ramp-delay = <240>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vusb: vusb {
+				regulator-compatible = "VUSB";
+				regulator-name = "mt6369_vusb";
+				regulator-min-microvolt = <3000000>;
+				regulator-max-microvolt = <3000000>;
+				regulator-enable-ramp-delay = <720>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vibr: vibr {
+				regulator-compatible = "VIBR";
+				regulator-name = "mt6369_vibr";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <3500000>;
+				regulator-enable-ramp-delay = <680>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vio28: vio28 {
+				regulator-compatible = "VIO28";
+				regulator-name = "mt6369_vio28";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <3500000>;
+				regulator-enable-ramp-delay = <680>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vfp: vfp {
+				regulator-compatible = "VFP";
+				regulator-name = "mt6369_vfp";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <3500000>;
+				regulator-enable-ramp-delay = <680>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vtp: vtp {
+				regulator-compatible = "VTP";
+				regulator-name = "mt6369_vtp";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <3500000>;
+				regulator-enable-ramp-delay = <680>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vmch: vmch {
+				regulator-compatible = "VMCH";
+				regulator-name = "mt6369_vmch";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <3500000>;
+				regulator-enable-ramp-delay = <680>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vmc: vmc {
+				regulator-compatible = "VMC";
+				regulator-name = "mt6369_vmc";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <3500000>;
+				regulator-enable-ramp-delay = <680>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vcn33_1: vcn33-1 {
+				regulator-compatible = "VCN33_1";
+				regulator-name = "mt6369_vcn33_1";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <3500000>;
+				regulator-enable-ramp-delay = <680>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vcn33_2: vcn33-2 {
+				regulator-compatible = "VCN33_2";
+				regulator-name = "mt6369_vcn33_2";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <3500000>;
+				regulator-enable-ramp-delay = <680>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vaud28: vaud28 {
+				regulator-compatible = "VAUD28";
+				regulator-name = "mt6369_vaud28";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <3300000>;
+				regulator-enable-ramp-delay = <240>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vant18: vant18 {
+				regulator-compatible = "VANT18";
+				regulator-name = "mt6369_vant18";
+				regulator-min-microvolt = <600000>;
+				regulator-max-microvolt = <2100000>;
+				regulator-enable-ramp-delay = <680>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vefuse: vefuse {
+				regulator-compatible = "VEFUSE";
+				regulator-name = "mt6369_vefuse";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <3500000>;
+				regulator-enable-ramp-delay = <680>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vmch_eint_high: vmch-eint-high {
+				regulator-compatible = "VMCH_EINT_HIGH";
+				regulator-name = "mt6369_vmch_eint_high";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <3500000>;
+				regulator-enable-ramp-delay = <680>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			mt6369_vmch_eint_low: vmch-eint-low {
+				regulator-compatible = "VMCH_EINT_LOW";
+				regulator-name = "mt6369_vmch_eint_low";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <3500000>;
+				regulator-enable-ramp-delay = <680>;
+				regulator-allowed-modes = <0 2>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+		};
+};

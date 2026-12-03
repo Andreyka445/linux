@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: GPL-2.0 OR MIT
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/spmi/spmi.h>
+
+main_pmic: pmic@4 {
+	compatible = "mediatek,mt6363";
+	reg = <0x4 SPMI_USID>;
+	interrupts = <4>;
+	interrupt-controller;
+	#interrupt-cells = <2>;
+
+	mt6363-consys {
+		compatible = "mediatek,mt6363-consys";
+	};
+
+	mt6363_keys: keys {
+		compatible = "mediatek,mt6363-keys";
+
+		power {
+			linux,keycodes = <KEY_POWER>;
+			wakeup-source;
+		};
+
+		volume-up {
+			linux,keycodes = <KEY_VOLUMEUP>;
+			wakeup-source;
+		};
+	};
+};

@@ -79,6 +79,11 @@ struct drm_sysfb_device {
 	const struct drm_format_info *fb_format;
 	unsigned int fb_pitch;
 	unsigned int fb_gamma_lut_size;
+	bool force_full_frame_updates;
+	bool flush_framebuffer_cache;
+	bool force_iomem_updates;
+	phys_addr_t fb_phys;
+	size_t fb_size;
 
 	/* hardware-framebuffer kernel address */
 	struct iosys_map fb_addr;

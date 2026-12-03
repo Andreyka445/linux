@@ -678,6 +678,8 @@ static struct simpledrm_device *simpledrm_device_create(struct drm_driver *drv,
 	sysfb->fb_mode = drm_sysfb_mode(width, height, width_mm, height_mm);
 	sysfb->fb_format = format;
 	sysfb->fb_pitch = stride;
+	sysfb->force_iomem_updates = of_node &&
+		of_property_read_bool(of_node, "linux,force-iomem-updates");
 
 	drm_dbg(dev, "display mode={" DRM_MODE_FMT "}\n", DRM_MODE_ARG(&sysfb->fb_mode));
 	drm_dbg(dev, "framebuffer format=%p4cc, size=%dx%d, stride=%d byte\n",
@@ -699,11 +701,28 @@ static struct simpledrm_device *simpledrm_device_create(struct drm_driver *drv,
 
 		drm_dbg(dev, "using system memory framebuffer at %pr\n", mem);
 
-		screen_base = devm_memremap(dev->dev, mem->start, resource_size(mem), MEMREMAP_WC);
-		if (IS_ERR(screen_base))
-			return screen_base;
+		if (sysfb->force_iomem_updates) {
+			void __iomem *screen_base_io;
 
-		iosys_map_set_vaddr(&sysfb->fb_addr, screen_base);
+			screen_base_io = devm_ioremap_wc(dev->dev, mem->start,
+							resource_size(mem));
+			if (!screen_base_io)
+				return ERR_PTR(-ENOMEM);
+
+			iosys_map_set_vaddr_iomem(&sysfb->fb_addr, screen_base_io);
+		} else {
+			screen_base = devm_memremap(dev->dev, mem->start,
+						   resource_size(mem), MEMREMAP_WC);
+			if (IS_ERR(screen_base))
+				return screen_base;
+
+			iosys_map_set_vaddr(&sysfb->fb_addr, screen_base);
+		}
+
+		if (sysfb->flush_framebuffer_cache) {
+			sysfb->fb_phys = mem->start;
+			sysfb->fb_size = resource_size(mem);
+		}
 	} else {
 		void __iomem *screen_base;
 

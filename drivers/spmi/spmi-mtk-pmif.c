@@ -3,8 +3,12 @@
 // Copyright (c) 2021 MediaTek Inc.
 
 #include <linux/clk.h>
+#include <linux/interrupt.h>
 #include <linux/iopoll.h>
+#include <linux/irq.h>
+#include <linux/irqdomain.h>
 #include <linux/module.h>
+#include <linux/mutex.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
 #include <linux/property.h>
@@ -28,6 +32,7 @@
 #define PMIF_MAX_CLKS	3
 
 #define SPMI_OP_ST_BUSY 1
+#define SPMI_MAX_SLAVE_ID 16
 
 struct ch_reg {
 	u32 ch_sta;
@@ -51,6 +56,11 @@ struct pmif {
 	size_t nclks;
 	const struct pmif_data *data;
 	raw_spinlock_t lock;
+	struct irq_domain *rcs_domain;
+	struct irq_chip rcs_irq_chip;
+	struct mutex rcs_irq_lock;
+	bool rcs_irq_enabled[SPMI_MAX_SLAVE_ID];
+	int rcs_irq;
 };
 
 static const char * const pmif_clock_names[] = {
@@ -277,6 +287,138 @@ static void mtk_spmi_writel(struct pmif *arb, u32 val, enum spmi_regs reg)
 	writel(val, arb->spmimst_base + arb->data->spmimst_regs[reg]);
 }
 
+static u32 mtk_spmi_readl(struct pmif *arb, enum spmi_regs reg)
+{
+	return readl(arb->spmimst_base + arb->data->spmimst_regs[reg]);
+}
+
+static void mtk_spmi_rcs_irq_enable(struct irq_data *data)
+{
+	struct pmif *arb = irq_data_get_irq_chip_data(data);
+
+	arb->rcs_irq_enabled[irqd_to_hwirq(data)] = true;
+}
+
+static void mtk_spmi_rcs_irq_disable(struct irq_data *data)
+{
+	struct pmif *arb = irq_data_get_irq_chip_data(data);
+
+	arb->rcs_irq_enabled[irqd_to_hwirq(data)] = false;
+}
+
+static void mtk_spmi_rcs_irq_lock(struct irq_data *data)
+{
+	struct pmif *arb = irq_data_get_irq_chip_data(data);
+
+	mutex_lock(&arb->rcs_irq_lock);
+}
+
+static void mtk_spmi_rcs_irq_sync_unlock(struct irq_data *data)
+{
+	struct pmif *arb = irq_data_get_irq_chip_data(data);
+
+	mutex_unlock(&arb->rcs_irq_lock);
+}
+
+static int mtk_spmi_rcs_irq_map(struct irq_domain *domain, unsigned int virq,
+				irq_hw_number_t hwirq)
+{
+	struct pmif *arb = domain->host_data;
+
+	irq_set_chip_data(virq, arb);
+	irq_set_chip_and_handler(virq, &arb->rcs_irq_chip,
+				 handle_level_irq);
+	irq_set_nested_thread(virq, true);
+	irq_set_parent(virq, arb->rcs_irq);
+	irq_set_noprobe(virq);
+
+	return 0;
+}
+
+static const struct irq_domain_ops mtk_spmi_rcs_irq_domain_ops = {
+	.map = mtk_spmi_rcs_irq_map,
+	.xlate = irq_domain_xlate_onetwocell,
+};
+
+static irqreturn_t mtk_spmi_rcs_irq_thread(int irq, void *data)
+{
+	struct pmif *arb = data;
+	bool handled = false;
+	unsigned int sid;
+
+	for (sid = 0; sid < SPMI_MAX_SLAVE_ID; sid++) {
+		enum spmi_regs reg = SPMI_SLV_3_0_EINT + sid / 4;
+		unsigned int shift = (sid % 4) * 8;
+		unsigned int status;
+		unsigned int virq;
+
+		status = (mtk_spmi_readl(arb, reg) >> shift) & 0xff;
+		if (!status)
+			continue;
+
+		mtk_spmi_writel(arb, 0xffU << shift, reg);
+		handled = true;
+
+		if (!arb->rcs_irq_enabled[sid])
+			continue;
+
+		virq = irq_find_mapping(arb->rcs_domain, sid);
+		if (virq)
+			handle_nested_irq(virq);
+	}
+
+	return handled ? IRQ_HANDLED : IRQ_NONE;
+}
+
+static void mtk_spmi_remove_rcs_domain(void *data)
+{
+	irq_domain_remove(data);
+}
+
+static int mtk_spmi_register_rcs_irq(struct platform_device *pdev,
+				     struct pmif *arb)
+{
+	unsigned int sid;
+	int ret;
+
+	arb->rcs_irq = platform_get_irq_byname(pdev, "rcs_irq");
+	if (arb->rcs_irq < 0)
+		return arb->rcs_irq;
+
+	mutex_init(&arb->rcs_irq_lock);
+	arb->rcs_irq_chip.name = "mtk-spmi-rcs";
+	arb->rcs_irq_chip.flags = IRQCHIP_SKIP_SET_WAKE;
+	arb->rcs_irq_chip.irq_enable = mtk_spmi_rcs_irq_enable;
+	arb->rcs_irq_chip.irq_disable = mtk_spmi_rcs_irq_disable;
+	arb->rcs_irq_chip.irq_bus_lock = mtk_spmi_rcs_irq_lock;
+	arb->rcs_irq_chip.irq_bus_sync_unlock =
+		mtk_spmi_rcs_irq_sync_unlock;
+
+	arb->rcs_domain = irq_domain_create_linear(dev_fwnode(&pdev->dev),
+						   SPMI_MAX_SLAVE_ID,
+						   &mtk_spmi_rcs_irq_domain_ops,
+						   arb);
+	if (!arb->rcs_domain)
+		return -ENOMEM;
+
+	ret = devm_add_action_or_reset(&pdev->dev,
+					mtk_spmi_remove_rcs_domain,
+					arb->rcs_domain);
+	if (ret)
+		return ret;
+
+	for (sid = 0; sid < SPMI_MAX_SLAVE_ID; sid++) {
+		enum spmi_regs reg = SPMI_SLV_3_0_EINT + sid / 4;
+		unsigned int shift = (sid % 4) * 8;
+
+		mtk_spmi_writel(arb, 0xffU << shift, reg);
+	}
+
+	return devm_request_threaded_irq(&pdev->dev, arb->rcs_irq, NULL,
+					 mtk_spmi_rcs_irq_thread,
+					 IRQF_ONESHOT, "mtk-spmi-rcs", arb);
+}
+
 static bool pmif_is_fsm_vldclr(struct pmif *arb)
 {
 	u32 reg_rdata;
@@ -446,6 +588,12 @@ static const struct pmif_data mt8195_pmif_arb = {
 	.soc_chan = 2,
 };
 
+static const struct pmif_data mt6878_pmif_arb = {
+	.regs = mt8195_regs,
+	.spmimst_regs = mt8195_spmi_regs,
+	.soc_chan = 2,
+};
+
 static int mtk_spmi_probe(struct platform_device *pdev)
 {
 	struct pmif *arb;
@@ -476,7 +624,7 @@ static int mtk_spmi_probe(struct platform_device *pdev)
 	for (i = 0; i < arb->nclks; i++)
 		arb->clks[i].id = pmif_clock_names[i];
 
-	err = clk_bulk_get(&pdev->dev, arb->nclks, arb->clks);
+	err = clk_bulk_get_optional(&pdev->dev, arb->nclks, arb->clks);
 	if (err) {
 		dev_err(&pdev->dev, "Failed to get clocks: %d\n", err);
 		return err;
@@ -502,6 +650,10 @@ static int mtk_spmi_probe(struct platform_device *pdev)
 	raw_spin_lock_init(&arb->lock);
 
 	platform_set_drvdata(pdev, ctrl);
+
+	err = mtk_spmi_register_rcs_irq(pdev, arb);
+	if (err)
+		goto err_domain_remove;
 
 	err = spmi_controller_add(ctrl);
 	if (err)
@@ -530,6 +682,9 @@ static const struct of_device_id mtk_spmi_match_table[] = {
 	{
 		.compatible = "mediatek,mt6873-spmi",
 		.data = &mt6873_pmif_arb,
+	}, {
+		.compatible = "mediatek,mt6878-spmi",
+		.data = &mt6878_pmif_arb,
 	}, {
 		.compatible = "mediatek,mt8195-spmi",
 		.data = &mt8195_pmif_arb,

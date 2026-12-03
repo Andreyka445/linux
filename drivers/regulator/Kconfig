@@ -944,6 +944,12 @@ config REGULATOR_MT6360
 	  2-channel buck with Thermal Shutdown and Overload Protection
 	  6-channel High PSRR and Low Dropout LDO.
 
+config REGULATOR_MT6369
+	tristate "MediaTek MT6369 PMIC regulators"
+	depends on MFD_MT6369
+	help
+	  Enable support for voltage regulators on MediaTek MT6369 PMICs.
+
 config REGULATOR_MT6370
 	tristate "MT6370 SubPMIC Regulator"
 	depends on MFD_MT6370

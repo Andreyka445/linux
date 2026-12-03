@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
+#include <asm/barrier.h>
+
+#include <linux/dma-map-ops.h>
 #include <linux/export.h>
 #include <linux/slab.h>
 
@@ -229,6 +232,26 @@ int drm_sysfb_plane_helper_atomic_check(struct drm_plane *plane,
 }
 EXPORT_SYMBOL(drm_sysfb_plane_helper_atomic_check);
 
+static void drm_sysfb_flush_damage(struct drm_sysfb_device *sysfb,
+				   const struct drm_format_info *format,
+				   const struct drm_rect *damage)
+{
+	phys_addr_t start;
+	size_t size;
+
+	if (!sysfb->flush_framebuffer_cache ||
+	    damage->x1 >= damage->x2 || damage->y1 >= damage->y2)
+		return;
+
+	start = sysfb->fb_phys + damage->y1 * sysfb->fb_pitch +
+		damage->x1 * format->cpp[0];
+	size = (damage->y2 - damage->y1 - 1) * sysfb->fb_pitch +
+		(damage->x2 - damage->x1) * format->cpp[0];
+
+	wmb();
+	arch_sync_dma_for_device(start, size, DMA_TO_DEVICE);
+}
+
 void drm_sysfb_plane_helper_atomic_update(struct drm_plane *plane, struct drm_atomic_state *state)
 {
 	struct drm_device *dev = plane->dev;
@@ -252,18 +275,32 @@ void drm_sysfb_plane_helper_atomic_update(struct drm_plane *plane, struct drm_at
 	if (!drm_dev_enter(dev, &idx))
 		goto out_drm_gem_fb_end_cpu_access;
 
-	drm_atomic_helper_damage_iter_init(&iter, old_plane_state, plane_state);
-	drm_atomic_for_each_plane_damage(&iter, &damage) {
+	if (sysfb->force_full_frame_updates) {
 		struct iosys_map dst = sysfb->fb_addr;
 		struct drm_rect dst_clip = plane_state->dst;
 
-		if (!drm_rect_intersect(&dst_clip, &damage))
-			continue;
-
+		damage = plane_state->dst;
 		iosys_map_incr(&dst, drm_fb_clip_offset(dst_pitch, dst_format, &dst_clip));
 		drm_fb_blit(&dst, &dst_pitch, dst_format->format, shadow_plane_state->data, fb,
 			    &damage, &shadow_plane_state->fmtcnv_state);
+	} else {
+		drm_atomic_helper_damage_iter_init(&iter, old_plane_state, plane_state);
+		drm_atomic_for_each_plane_damage(&iter, &damage) {
+			struct iosys_map dst = sysfb->fb_addr;
+			struct drm_rect dst_clip = plane_state->dst;
+
+			if (!drm_rect_intersect(&dst_clip, &damage))
+				continue;
+
+			iosys_map_incr(&dst,
+				      drm_fb_clip_offset(dst_pitch, dst_format, &dst_clip));
+			drm_fb_blit(&dst, &dst_pitch, dst_format->format,
+				    shadow_plane_state->data, fb, &damage,
+				    &shadow_plane_state->fmtcnv_state);
+			drm_sysfb_flush_damage(sysfb, dst_format, &damage);
+		}
 	}
+	wmb();
 
 	drm_dev_exit(idx);
 out_drm_gem_fb_end_cpu_access:

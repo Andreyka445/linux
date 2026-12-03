@@ -1875,4 +1875,11 @@ config XILINX_AMS
 	  The driver can also be built as a module. If so, the module will be called
 	  xilinx-ams.
 
+config MT6375_ADC
+	tristate "MediaTek MT6375 ADC"
+	depends on MFD_MT6375
+	help
+	  Enable direct IIO telemetry for the MT6375 companion PMIC,
+	  including battery, system, USB voltage, current and temperature.
+
 endmenu

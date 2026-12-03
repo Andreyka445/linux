@@ -57,89 +57,81 @@
 
 		cpu0: cpu@0 {
 			device_type = "cpu";
-			compatible = "arm,cortex-a78";
+			compatible = "arm,cortex-a55";
 			reg = <0x0>;
 			performance-domains = <&performance 0>;
 			enable-method = "psci";
-			cpu-idle-states = <&cpuoff_l &clusteroff_l &mcusysoff_l
-						&system_vcore &s2idle>;
+			cpu-idle-states = <&cpuoff_l &clusteroff_l>;
 			capacity-dmips-mhz  = <267>;
 		};
 
 		cpu1: cpu@1 {
 			device_type = "cpu";
-			compatible = "arm,cortex-a78";
+			compatible = "arm,cortex-a55";
 			reg = <0x100>;
 			performance-domains = <&performance 0>;
 			enable-method = "psci";
-			cpu-idle-states = <&cpuoff_l &clusteroff_l &mcusysoff_l
-						&system_vcore &s2idle>;
+			cpu-idle-states = <&cpuoff_l &clusteroff_l>;
 			capacity-dmips-mhz  = <267>;
 		};
 
 		cpu2: cpu@2 {
 			device_type = "cpu";
-			compatible = "arm,cortex-a78";
+			compatible = "arm,cortex-a55";
 			reg = <0x200>;
 			performance-domains = <&performance 0>;
 			enable-method = "psci";
-			cpu-idle-states = <&cpuoff_l &clusteroff_l &mcusysoff_l
-						&system_vcore &s2idle>;
+			cpu-idle-states = <&cpuoff_l &clusteroff_l>;
 			capacity-dmips-mhz  = <267>;
 		};
 
 		cpu3: cpu@3 {
 			device_type = "cpu";
-			compatible = "arm,cortex-a78";
+			compatible = "arm,cortex-a55";
 			reg = <0x300>;
 			performance-domains = <&performance 0>;
 			enable-method = "psci";
-			cpu-idle-states = <&cpuoff_l &clusteroff_l &mcusysoff_l
-						&system_vcore &s2idle>;
+			cpu-idle-states = <&cpuoff_l &clusteroff_l>;
 			capacity-dmips-mhz  = <267>;
 		};
 
 		cpu4: cpu@100 {
 			device_type = "cpu";
-			compatible = "arm,cortex-a55";
+			compatible = "arm,cortex-a78";
 			reg = <0x400>;
 			performance-domains = <&performance 1>;
 			enable-method = "psci";
-			cpu-idle-states = <&cpuoff_b &clusteroff_b &mcusysoff_b
-						&system_vcore &s2idle>;
+			cpu-idle-states = <&cpuoff_b &clusteroff_b>;
 			capacity-dmips-mhz  = <1024>;
 		};
 
 		cpu5: cpu@101 {
 			device_type = "cpu";
-			compatible = "arm,cortex-a55";
+			compatible = "arm,cortex-a78";
 			reg = <0x500>;
 			performance-domains = <&performance 1>;
 			enable-method = "psci";
-			cpu-idle-states = <&cpuoff_b &clusteroff_b &mcusysoff_b
-						&system_vcore &s2idle>;
+			cpu-idle-states = <&cpuoff_b &clusteroff_b>;
 			capacity-dmips-mhz  = <1024>;
 		};
 
 		cpu6: cpu@102 {
 			device_type = "cpu";
-			compatible = "arm,cortex-a55";
+			compatible = "arm,cortex-a78";
 			reg = <0x600>;
 			performance-domains = <&performance 1>;
 			enable-method = "psci";
-			cpu-idle-states = <&cpuoff_b &clusteroff_b &mcusysoff_b
-						&system_vcore &s2idle>;
+			cpu-idle-states = <&cpuoff_b &clusteroff_b>;
 			capacity-dmips-mhz  = <1024>;
 		};
 
 		cpu7: cpu@103 {
 			device_type = "cpu";
-			compatible = "arm,cortex-a55";
+			compatible = "arm,cortex-a78";
 			reg = <0x700>;
 			performance-domains = <&performance 1>;
 			enable-method = "psci";
-			cpu-idle-states = <&cpuoff_b &clusteroff_b &mcusysoff_b
-						&system_vcore &s2idle>;
+			cpu-idle-states = <&cpuoff_b &clusteroff_b>;
 			capacity-dmips-mhz  = <1024>;
 		};
 
@@ -411,6 +403,17 @@
 			ranges;
 			mediatek,syscon-wakeup = <&pericfg_ao 0x214 105>;
 			wakeup-source;
+			dr_mode = "otg";
+			maximum-speed = "high-speed";
+			usb-role-switch;
+			role-switch-default-mode = "peripheral";
+			mediatek,force-vbus;
+
+			port {
+				ssusb_role_sw: endpoint {
+					remote-endpoint = <&typec_hs>;
+				};
+			};
 
 			usb_host: xhci0@11200000 {
 				compatible = "mediatek,mtk-xhci";
@@ -419,12 +422,6 @@
 				interrupts = <GIC_SPI 385 IRQ_TYPE_LEVEL_HIGH 0>;
 				clocks = <&clk26m>;
 				clock-names = "sys_ck";
-
-				port {
-					usb_role: endpoint {
-						remote-endpoint = <&mtu3_drd_switch>;
-					};
-				};
 			};
 		};
 
@@ -571,6 +568,21 @@
 				<&pericfg_ao CLK_PERAOP_DMA_B>;
 			clock-names = "main", "dma";
 			clock-div = <1>;
+		};
+
+		spmi: spmi@1cc04000 {
+			compatible = "mediatek,mt6878-spmi";
+			reg = <0x1cc04000 0x900>,
+			      <0x1cc01000 0x100>;
+			reg-names = "pmif", "spmimst";
+			interrupts-extended = <&pio 212 IRQ_TYPE_LEVEL_HIGH>;
+			interrupt-names = "rcs_irq";
+			interrupt-controller;
+			#interrupt-cells = <1>;
+			#address-cells = <2>;
+			#size-cells = <0>;
+#include "mt6363.dtsi"
+#include "mt6369.dtsi"
 		};
 
 		imp_iic_wrap_es: syscon@11c25000 {
@@ -729,21 +741,15 @@
 				clocks = <&clk26m>;
 				clock-names = "ref";
 				#phy-cells = <1>;
-				mediatek,software-role-switch;
 				status = "disabled";
-
-				port {
-					mtu3_drd_switch: endpoint {
-						remote-endpoint = <&usb_role>;
-					};
-				};
 			};
 		};
 
 		watchdog: watchdog@1c00a000 {
 			compatible = "mediatek,mt6878-wdt",
 				     "mediatek,mt6589-wdt",
-				     "syscon";
+				     "syscon",
+				     "simple-mfd";
 			reg = <0x1c00a000 0x100>;
 
 			reboot-mode {
@@ -806,14 +812,14 @@
 			compatible = "mediatek,consys_scp_emi-reserved";
 		};
 
-		mblock-42-shared-dma-pool_wifi-reserve-memory_dma {
+		wifi_reserved: mblock-42-shared-dma-pool_wifi-reserve-memory_dma {
 			phandle = <0x312>;
 			reg = <0x00 0x86b00000 0x00 0x1400000>;
 			no-map;
 			compatible = "shared-dma-pool";
 		};
 
-		mblock-41-consys_emi_reserved {
+		consys_emi: mblock-41-consys_emi_reserved {
 			reg = <0x00 0x85e00000 0x00 0xd00000>;
 			no-map;
 			compatible = "mediatek,consys_emi_reserved";

@@ -6,6 +6,7 @@
 #include "mt6878.dtsi"
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/input.h>
+#include <dt-bindings/usb/pd.h>
 
 / {
 	model = "Nothing CMF Phone 1";
@@ -34,6 +35,7 @@
 			stride = <(1088 * 4)>;
 			format = "a8r8g8b8";
 			panel = <&fb_panel>;
+			linux,force-iomem-updates;
 
 			fb_panel: fb-panel {
 				width-mm = <75>;
@@ -62,12 +64,330 @@
 	};
 };
 
+&i2c2 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	clock-frequency = <400000>;
+	pinctrl-names = "default", "ts_int_active",
+			"ts_reset_active", "ts_int_suspend",
+			"ts_reset_suspend", "ts_i2c_mode";
+	pinctrl-0 = <&touch_pins_default>;
+	pinctrl-1 = <&touch_int_active>;
+	pinctrl-2 = <&touch_reset_active>;
+	pinctrl-3 = <&touch_int_suspend>;
+	pinctrl-4 = <&touch_reset_suspend>;
+	pinctrl-5 = <&touch_i2c_mode>;
+	status = "okay";
+
+	touchscreen@38 {
+		compatible = "focaltech,fts";
+		reg = <0x38>;
+		interrupt-parent = <&pio>;
+		interrupts = <7 IRQ_TYPE_EDGE_FALLING>;
+		focaltech,dvdd-gpio = <&pio 69 GPIO_ACTIVE_HIGH>;
+		focaltech,reset-gpio = <&pio 6 GPIO_ACTIVE_LOW>;
+		focaltech,irq-gpio = <&pio 7 IRQ_TYPE_EDGE_FALLING>;
+		focaltech,max-touch-number = <10>;
+		focaltech,display-coords = <0 0 1080 2400>;
+		vdd-supply = <&mt6369_vtp>;
+	};
+};
+
+&mt6369_vtp {
+	regulator-min-microvolt = <3000000>;
+	regulator-max-microvolt = <3000000>;
+};
+
+/*
+ * Downstream hardware inventory. Keep these nodes disabled until their
+ * drivers have been ported and validated independently on the device.
+ */
+&i2c0 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	clock-frequency = <400000>;
+
+	haptic@5f {
+		compatible = "ics,haptic_rt";
+		reg = <0x5f>;
+		enable-gpios = <&pio 74 GPIO_ACTIVE_HIGH>;
+		interrupt-parent = <&pio>;
+		interrupts = <9 IRQ_TYPE_EDGE_FALLING>;
+		status = "disabled";
+	};
+};
+
+&i2c3 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	clock-frequency = <400000>;
+
+	audio-switch@42 {
+		compatible = "mediatek,hl5280-audioswitch";
+		reg = <0x42>;
+		status = "disabled";
+	};
+};
+
+&i2c4 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	clock-frequency = <400000>;
+	pinctrl-0 = <&rt1711h_int_default>;
+	pinctrl-names = "default";
+	status = "okay";
+
+	typec@4e {
+		compatible = "richtek,rt1711h";
+		reg = <0x4e>;
+		interrupt-parent = <&pio>;
+		interrupts = <41 IRQ_TYPE_LEVEL_LOW>;
+		wakeup-source;
+		status = "disabled";
+
+		connector {
+			compatible = "usb-c-connector";
+			label = "USB-C";
+			data-role = "dual";
+			power-role = "dual";
+			try-power-role = "sink";
+			source-pdos = <PDO_FIXED(5000, 500,
+				 PDO_FIXED_DUAL_ROLE | PDO_FIXED_DATA_SWAP)>;
+			sink-pdos = <PDO_FIXED(5000, 2000,
+				PDO_FIXED_DUAL_ROLE | PDO_FIXED_DATA_SWAP)>;
+			op-sink-microwatt = <10000000>;
+		};
+	};
+};
+
+&i2c5 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	clock-frequency = <1000000>;
+
+	mt6375: pmic@34 {
+		compatible = "mediatek,mt6375";
+		reg = <0x34>;
+		interrupt-parent = <&pio>;
+		interrupts = <15 IRQ_TYPE_LEVEL_LOW>;
+		interrupt-controller;
+		#interrupt-cells = <1>;
+		wakeup-source;
+
+		mt6375_adc: adc {
+			compatible = "mediatek,mt6375-adc";
+			#io-channel-cells = <1>;
+		};
+	};
+};
+
+&i2c6 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	clock-frequency = <400000>;
+
+	speaker-amp@34 {
+		compatible = "awinic,aw882xx_smartpa";
+		reg = <0x34>;
+		interrupt-parent = <&pio>;
+		interrupts = <41 IRQ_TYPE_EDGE_FALLING>;
+		#sound-dai-cells = <0>;
+		status = "disabled";
+	};
+
+	speaker-amp@5c {
+		compatible = "richtek,rt5512";
+		reg = <0x5c>;
+		#sound-dai-cells = <0>;
+		status = "disabled";
+	};
+};
+
+&{/} {
+	consys: consys@18000000 {
+		compatible = "mediatek,mt6878-6631-consys";
+		#thermal-sensor-cells = <0>;
+		reg = <0 0x18000000 0 0x470>,
+		      <0 0x10001000 0 0xee4>,
+		      <0 0x10005000 0 0xa7c>,
+		      <0 0x11ec0000 0 0xa04>,
+		      <0 0x18001000 0 0x658>,
+		      <0 0x18003000 0 0x204>,
+		      <0 0x1800e000 0 0x118>,
+		      <0 0x18011000 0 0x138>,
+		      <0 0x18012000 0 0x98>,
+		      <0 0x18020000 0 0x4c>,
+		      <0 0x18023000 0 0xe28>,
+		      <0 0x1803b000 0 0x18>,
+		      <0 0x18040000 0 0x2c>,
+		      <0 0x18041000 0 0x140>,
+		      <0 0x18042000 0 0x324>,
+		      <0 0x18046000 0 0x324>,
+		      <0 0x1804b000 0 0x414>,
+		      <0 0x1804d000 0 0x41c>,
+		      <0 0x1804f000 0 0x148>,
+		      <0 0x18053800 0 0x1000>,
+		      <0 0x18060000 0 0xbf8>,
+		      <0 0x18070000 0 0x8004>,
+		      <0 0x1c001000 0 0xfd0>,
+		      <0 0x1c00a000 0 0x51c>,
+		      <0 0x1803c000 0 0x34>,
+		      <0 0x1803e000 0 0x34>;
+		emi-addr = <0>;
+		emi-size = <0x0c00000>;
+		ro-bt-emi-size = <0x2e0000>;
+		ro-gps-emi-size = <0x0a0000>;
+		ro-wifi-emi-size = <0x300000>;
+		ro-emi-size = <0x680000>;
+		rw-emi-size = <0x480000>;
+		emi-alignment = <0x100000>;
+		emi-max-addr = <0x90000000>;
+		hwid-node = <92>;
+		adie-sku = <0 1>;
+		memory-region = <&consys_emi>;
+		mediatek,main-pmic = <&main_pmic>;
+		mediatek,secondary-pmic = <&second_pmic>;
+		mt6363_vcn13-supply = <&mt6363_vcn13>;
+		mt6363_vrfio18-supply = <&mt6363_vrfio18>;
+		mt6369_vcn33_1-supply = <&mt6369_vcn33_1>;
+		mt6369_vcn33_2-supply = <&mt6369_vcn33_2>;
+		mt6369_vant18-supply = <&mt6369_vant18>;
+		vcn13-supply = <&mt6363_vcn13>;
+		vrfio18-supply = <&mt6363_vrfio18>;
+		vcn33-1-supply = <&mt6369_vcn33_1>;
+		vcn33-2-supply = <&mt6369_vcn33_2>;
+		status = "okay";
+	};
+
+	bt: bluetooth@18800000 {
+		compatible = "mediatek,bt";
+		reg = <0 0x18800000 0 0x1000>,
+		      <0 0x18000000 0 0x1000>,
+		      <0 0x18001000 0 0x1000>,
+		      <0 0x18051000 0 0x1000>,
+		      <0 0x18060000 0 0x1000>,
+		      <0 0x18812000 0 0x1000>,
+		      <0 0x10001000 0 0x1000>;
+		interrupts = <GIC_SPI 693 IRQ_TYPE_LEVEL_HIGH 0>,
+			     <GIC_SPI 132 IRQ_TYPE_LEVEL_HIGH 0>;
+		status = "okay";
+	};
+
+	wifi: wifi@18400000 {
+		compatible = "mediatek,wifi";
+		memory-region = <&wifi_reserved>;
+		remap-idx = <1>;
+		reg = <0 0x18400000 0 0>,
+		      <0 0x18000000 0 0x700000>;
+		interrupts = <GIC_SPI 484 IRQ_TYPE_LEVEL_HIGH 0>,
+			     <GIC_SPI 692 IRQ_TYPE_LEVEL_HIGH 0>;
+		emi-addr = <0>;
+		emi-size = <0x1400000>;
+		emi-alignment = <0x1000000>;
+		emi-max-addr = <0xc0000000>;
+		status = "okay";
+	};
+
+	gps: gnss@18c00000 {
+		compatible = "mediatek,mt6878-gps";
+		reg = <0 0x18c00000 0 0x100000>,
+		      <0 0x18000000 0 0x100000>,
+		      <0 0x1c000000 0 0x4>,
+		      <0 0x1c013058 0 0x4>,
+		      <0 0x1c013060 0 0x4>,
+		      <0 0x1c0130f8 0 0x28>;
+		reg-names = "conn_gps_base", "conn_infra_base",
+			    "status_dummy_cr", "tia2_gps_on", "tia2_gps_rc_sel",
+			    "tia2_gps_debug";
+		interrupts = <GIC_SPI 379 IRQ_TYPE_LEVEL_HIGH 0>,
+			     <GIC_SPI 380 IRQ_TYPE_LEVEL_HIGH 0>,
+			     <GIC_SPI 381 IRQ_TYPE_LEVEL_HIGH 0>,
+			     <GIC_SPI 382 IRQ_TYPE_LEVEL_HIGH 0>,
+			     <GIC_SPI 383 IRQ_TYPE_LEVEL_HIGH 0>,
+			     <GIC_SPI 389 IRQ_TYPE_LEVEL_HIGH 0>,
+			     <GIC_SPI 129 IRQ_TYPE_LEVEL_HIGH 0>;
+		emi-connac-ver = <2>;
+		emi-addr = <0>;
+		emi-size = <0x100000>;
+		emi-alignment = <0x100000>;
+		emi-max-addr = <0xc0000000>;
+		b13b14-status-addr = <0x1c000008>;
+		status = "disabled";
+	};
+};
+
 &pio {
-	key_gpio_default:key-default {
+	key_gpio_default: key-default {
 		pins-cmd1-dat {
 			pinmux = <PINMUX_GPIO54__FUNC_GPIO54>;
 			input-enable;
 			bias-pull-up;
+		};
+	};
+
+	rt1711h_int_default: rt1711h-int-default {
+		pins-int {
+			pinmux = <PINMUX_GPIO41__FUNC_GPIO41>;
+			input-enable;
+			bias-pull-up;
+		};
+	};
+
+	touch_pins_default: touch-default {
+		pins-i2c {
+			pinmux = <PINMUX_GPIO129__FUNC_SCL2>,
+				 <PINMUX_GPIO130__FUNC_SDA2>;
+		};
+
+		pins-irq {
+			pinmux = <PINMUX_GPIO7__FUNC_GPIO7>;
+			input-enable;
+			bias-pull-up;
+		};
+
+		pins-reset {
+			pinmux = <PINMUX_GPIO6__FUNC_GPIO6>;
+			output-high;
+		};
+
+		pins-dvdd {
+			pinmux = <PINMUX_GPIO69__FUNC_GPIO69>;
+			output-high;
+		};
+	};
+
+	touch_int_active: touch-int-active {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO7__FUNC_GPIO7>;
+			input-enable;
+		};
+	};
+
+	touch_reset_active: touch-reset-active {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO6__FUNC_GPIO6>;
+			output-high;
+		};
+	};
+
+	touch_int_suspend: touch-int-suspend {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO7__FUNC_GPIO7>;
+			output-low;
+		};
+	};
+
+	touch_reset_suspend: touch-reset-suspend {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO6__FUNC_GPIO6>;
+			output-low;
+		};
+	};
+
+	touch_i2c_mode: touch-i2c-mode {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO129__FUNC_SCL2>,
+				 <PINMUX_GPIO130__FUNC_SDA2>;
 		};
 	};
 };

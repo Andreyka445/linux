@@ -213,6 +213,12 @@ properties:
       bit1 for u2port1, ... etc; but can't disable u2port0 if dual role mode
       is enabled, so will be skipped in this case.
 
+  mediatek,force-vbus:
+    $ref: /schemas/types.yaml#/definitions/flag
+    description:
+      Force the internal VBUS valid signal while the device-mode gadget is
+      connected on controllers without a VBUS detection pin.
+
 # Required child node when support dual-role
 patternProperties:
   "^usb@[0-9a-f]+$":
