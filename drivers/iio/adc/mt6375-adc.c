@@ -73,7 +73,7 @@ out:
 	return ret;
 }
 
-static int mt6375_adc_scale(unsigned int channel, int *value)
+static int mt6375_adc_scale(unsigned int channel, int *value, int *value2)
 {
 	switch (channel) {
 	case MT6375_ADC_VBATMON:
@@ -81,24 +81,25 @@ static int mt6375_adc_scale(unsigned int channel, int *value)
 	case MT6375_ADC_VBAT:
 	case MT6375_ADC_VREFTS:
 	case MT6375_ADC_TS:
-		*value = 1250;
-		break;
+		*value = 1;
+		*value2 = 250000;
+		return IIO_VAL_INT_PLUS_MICRO;
 	case MT6375_ADC_CHGVIN:
-		*value = 6250;
-		break;
+		*value = 6;
+		*value2 = 250000;
+		return IIO_VAL_INT_PLUS_MICRO;
 	case MT6375_ADC_PDVBUS:
-		*value = 25000;
-		break;
+		*value = 25;
+		return IIO_VAL_INT;
 	case MT6375_ADC_TEMPJC:
 	case MT6375_ADC_FGCIC1:
 		*value = 1;
-		break;
+		return IIO_VAL_INT;
 	default:
-		*value = 2500;
-		break;
+		*value = 2;
+		*value2 = 500000;
+		return IIO_VAL_INT_PLUS_MICRO;
 	}
-
-	return IIO_VAL_INT;
 }
 
 static int mt6375_adc_read_raw(struct iio_dev *indio_dev,
@@ -111,7 +112,7 @@ static int mt6375_adc_read_raw(struct iio_dev *indio_dev,
 	case IIO_CHAN_INFO_RAW:
 		return mt6375_adc_read_channel(adc, channel->channel, value);
 	case IIO_CHAN_INFO_SCALE:
-		return mt6375_adc_scale(channel->channel, value);
+		return mt6375_adc_scale(channel->channel, value, value2);
 	case IIO_CHAN_INFO_OFFSET:
 		*value = channel->channel == MT6375_ADC_TEMPJC ? -56 : 0;
 		return IIO_VAL_INT;

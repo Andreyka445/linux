@@ -10,6 +10,7 @@
 #include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/phy/phy.h>
 #include <dt-bindings/reset/ti-syscon.h>
+#include <dt-bindings/thermal/mediatek,lvts-thermal.h>
 #include "mt6878-pinfunc.h"
 
 / {
@@ -351,6 +352,36 @@
 		hwv: syscon@10320000 {
 			compatible = "mediatek,mt6878-hwv", "syscon";
 			reg = <0x10320000 0x2000>;
+		};
+
+		lvts_ap: thermal-sensor@10315000 {
+			compatible = "mediatek,mt6878-lvts-ap";
+			reg = <0x10315000 0x1000>;
+			nvmem-cells = <&lvts_efuse_data1>, <&lvts_efuse_data2>,
+				      <&lvts_efuse_data3>, <&lvts_efuse_data4>;
+			nvmem-cell-names = "lvts-calib-data-1", "lvts-calib-data-2",
+					   "lvts-calib-data-3", "lvts-calib-data-4";
+			#thermal-sensor-cells = <1>;
+		};
+
+		lvts_mcu: thermal-sensor@10316000 {
+			compatible = "mediatek,mt6878-lvts-mcu";
+			reg = <0x10316000 0x1000>;
+			nvmem-cells = <&lvts_efuse_data1>, <&lvts_efuse_data2>,
+				      <&lvts_efuse_data3>, <&lvts_efuse_data4>;
+			nvmem-cell-names = "lvts-calib-data-1", "lvts-calib-data-2",
+					   "lvts-calib-data-3", "lvts-calib-data-4";
+			#thermal-sensor-cells = <1>;
+		};
+
+		lvts_gpu: thermal-sensor@13ff0000 {
+			compatible = "mediatek,mt6878-lvts-gpu";
+			reg = <0x13ff0000 0x1000>;
+			nvmem-cells = <&lvts_efuse_data1>, <&lvts_efuse_data2>,
+				      <&lvts_efuse_data3>, <&lvts_efuse_data4>;
+			nvmem-cell-names = "lvts-calib-data-1", "lvts-calib-data-2",
+					   "lvts-calib-data-3", "lvts-calib-data-4";
+			#thermal-sensor-cells = <1>;
 		};
 
 		uart0: serial@11001000 {
@@ -745,6 +776,33 @@
 			};
 		};
 
+		efuse: devinfo@11f10000 {
+			compatible = "mediatek,mt6878-devinfo";
+			reg = <0x11f10000 0x1000>;
+
+			nvmem-layout {
+				compatible = "fixed-layout";
+				#address-cells = <1>;
+				#size-cells = <1>;
+
+				lvts_efuse_data1: lvts-calibration@1ac {
+					reg = <0x1ac 0x30>;
+				};
+
+				lvts_efuse_data2: lvts-calibration@140 {
+					reg = <0x140 0x14>;
+				};
+
+				lvts_efuse_data3: lvts-calibration@310 {
+					reg = <0x310 0xc>;
+				};
+
+				lvts_efuse_data4: lvts-calibration@2d8 {
+					reg = <0x2d8 0x4>;
+				};
+			};
+		};
+
 		watchdog: watchdog@1c00a000 {
 			compatible = "mediatek,mt6878-wdt",
 				     "mediatek,mt6589-wdt",
@@ -765,6 +823,152 @@
 				mode-meta = <0x7>;
 				mode-rpmbpk = <0x8>;
 			};
+		};
+	};
+
+	thermal-zones {
+		mcu-ts1-0 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_mcu MT6878_MCU_TS1_0>;
+		};
+
+		mcu-ts1-1 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_mcu MT6878_MCU_TS1_1>;
+		};
+
+		mcu-ts1-2 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_mcu MT6878_MCU_TS1_2>;
+		};
+
+		mcu-ts1-3 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_mcu MT6878_MCU_TS1_3>;
+		};
+
+		mcu-ts2-0 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_mcu MT6878_MCU_TS2_0>;
+		};
+
+		mcu-ts2-1 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_mcu MT6878_MCU_TS2_1>;
+		};
+
+		mcu-ts2-2 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_mcu MT6878_MCU_TS2_2>;
+		};
+
+		mcu-ts2-3 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_mcu MT6878_MCU_TS2_3>;
+		};
+
+		mcu-ts3-0 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_mcu MT6878_MCU_TS3_0>;
+		};
+
+		mcu-ts3-1 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_mcu MT6878_MCU_TS3_1>;
+		};
+
+		mcu-ts3-2 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_mcu MT6878_MCU_TS3_2>;
+		};
+
+		mcu-ts3-3 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_mcu MT6878_MCU_TS3_3>;
+		};
+
+		mcu-ts4-0 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_mcu MT6878_MCU_TS4_0>;
+		};
+
+		mcu-ts4-1 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_mcu MT6878_MCU_TS4_1>;
+		};
+
+		ap-ts5-0 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_ap MT6878_AP_TS5_0>;
+		};
+
+		ap-ts5-1 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_ap MT6878_AP_TS5_1>;
+		};
+
+		ap-ts5-2 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_ap MT6878_AP_TS5_2>;
+		};
+
+		ap-ts6-0 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_ap MT6878_AP_TS6_0>;
+		};
+
+		ap-ts6-1 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_ap MT6878_AP_TS6_1>;
+		};
+
+		ap-ts7-0 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_ap MT6878_AP_TS7_0>;
+		};
+
+		ap-ts7-1 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_ap MT6878_AP_TS7_1>;
+		};
+
+		ap-ts7-2 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_ap MT6878_AP_TS7_2>;
+		};
+
+		ap-ts7-3 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_ap MT6878_AP_TS7_3>;
+		};
+
+		gpu-ts8-0 {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+			thermal-sensors = <&lvts_gpu MT6878_GPU_TS8_0>;
 		};
 	};
 

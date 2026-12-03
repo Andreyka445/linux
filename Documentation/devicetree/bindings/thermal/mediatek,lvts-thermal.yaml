@@ -18,6 +18,9 @@ description: |
 properties:
   compatible:
     enum:
+      - mediatek,mt6878-lvts-ap
+      - mediatek,mt6878-lvts-gpu
+      - mediatek,mt6878-lvts-mcu
       - mediatek,mt7988-lvts-ap
       - mediatek,mt8186-lvts
       - mediatek,mt8188-lvts-ap
@@ -45,18 +48,47 @@ properties:
     items:
       - description: Calibration eFuse data 1 for LVTS
       - description: Calibration eFuse data 2 for LVTS
+      - description: Calibration eFuse data 3 for LVTS
+      - description: Calibration eFuse data 4 for LVTS
 
   nvmem-cell-names:
     minItems: 1
     items:
       - const: lvts-calib-data-1
       - const: lvts-calib-data-2
+      - const: lvts-calib-data-3
+      - const: lvts-calib-data-4
 
   "#thermal-sensor-cells":
     const: 1
 
 allOf:
   - $ref: thermal-sensor.yaml#
+
+  - if:
+      properties:
+        compatible:
+          contains:
+            enum:
+              - mediatek,mt6878-lvts-ap
+              - mediatek,mt6878-lvts-gpu
+              - mediatek,mt6878-lvts-mcu
+    then:
+      properties:
+        interrupts: false
+        clocks: false
+        resets: false
+        nvmem-cells:
+          minItems: 4
+          maxItems: 4
+        nvmem-cell-names:
+          minItems: 4
+          maxItems: 4
+    else:
+      required:
+        - interrupts
+        - clocks
+        - resets
 
   - if:
       properties:
@@ -94,9 +126,6 @@ allOf:
 required:
   - compatible
   - reg
-  - interrupts
-  - clocks
-  - resets
   - nvmem-cells
   - nvmem-cell-names
 

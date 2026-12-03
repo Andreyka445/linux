@@ -227,6 +227,16 @@ config NVMEM_MTK_EFUSE
 	  This driver can also be built as a module. If so, the module
 	  will be called efuse-mtk.
 
+config NVMEM_MTK_MT6878_DEVINFO
+	tristate "MediaTek MT6878 device information support"
+	depends on ARCH_MEDIATEK || COMPILE_TEST
+	help
+	  Expose the per-device calibration words stored in the MT6878
+	  read-only device information registers through NVMEM.
+
+	  This driver can also be built as a module. If so, the module will
+	  be called mtk-mt6878-devinfo.
+
 config NVMEM_MXS_OCOTP
 	tristate "Freescale MXS On-Chip OTP Memory Support"
 	depends on ARCH_MXS || COMPILE_TEST

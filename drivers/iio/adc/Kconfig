@@ -1882,4 +1882,13 @@ config MT6375_ADC
 	  Enable direct IIO telemetry for the MT6375 companion PMIC,
 	  including battery, system, USB voltage, current and temperature.
 
+config MT6375_AUXADC
+	tristate "MediaTek MT6375 battery auxiliary ADC"
+	depends on MFD_MT6375
+	help
+	  Enable the battery voltage, battery thermistor and reference voltage
+	  channels in the MediaTek MT6375 companion PMIC. The driver performs
+	  conversions only when a consumer requests a sample and does not reset
+	  the ADC or configure interrupts.
+
 endmenu

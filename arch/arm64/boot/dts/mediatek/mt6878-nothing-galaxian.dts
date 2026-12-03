@@ -79,6 +79,25 @@
 			gpios = <&pio 54 GPIO_ACTIVE_LOW>;
 		};
 	};
+
+	battery: battery {
+		compatible = "simple-battery";
+		device-chemistry = "lithium-ion-polymer";
+		voltage-min-design-microvolt = <3350000>;
+		voltage-max-design-microvolt = <4490000>;
+		charge-full-design-microamp-hours = <5000000>;
+		constant-charge-voltage-max-microvolt = <4490000>;
+		factory-internal-resistance-micro-ohms = <70000>;
+		ocv-capacity-celsius = <25>;
+		ocv-capacity-table-0 = <4479400 100>, <4424960 95>,
+			<4377764 90>, <4323630 85>, <4262896 80>,
+			<4200170 75>, <4139452 70>, <4082364 65>,
+			<4030100 60>, <3969034 55>, <3912080 50>,
+			<3877608 45>, <3849900 40>, <3827080 35>,
+			<3808444 30>, <3783900 25>, <3758476 20>,
+			<3731888 15>, <3700204 10>, <3688580 5>,
+			<3402600 0>;
+	};
 };
 
 &i2c5 {
@@ -99,6 +118,27 @@
 		mt6375_adc: adc {
 			compatible = "mediatek,mt6375-adc";
 			#io-channel-cells = <1>;
+		};
+
+		mt6375_auxadc: auxadc {
+			compatible = "mediatek,mt6375-auxadc";
+			#io-channel-cells = <1>;
+		};
+
+		battery-gauge {
+			compatible = "nothing,tetris-mt6375-gauge-monitor";
+			monitored-battery = <&battery>;
+			power-supplies = <&mt6375_charger>;
+			io-channels = <&mt6375_auxadc 0>,
+				      <&mt6375_auxadc 1>,
+				      <&mt6375_auxadc 2>;
+			io-channel-names = "battery-voltage",
+					   "battery-temperature",
+					   "reference-voltage";
+		};
+
+		mt6375_charger: charger {
+			compatible = "mediatek,mt6375-charger";
 		};
 
 		tcpc {
@@ -164,4 +204,12 @@
 
 &usbphy {
 	status = "okay";
+};
+
+&lvts_gpu {
+	status = "disabled";
+};
+
+&{/thermal-zones} {
+	/delete-node/ gpu-ts8-0;
 };

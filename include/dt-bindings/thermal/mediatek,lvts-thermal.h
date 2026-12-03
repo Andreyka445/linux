@@ -7,6 +7,33 @@
 #ifndef __MEDIATEK_LVTS_DT_H
 #define __MEDIATEK_LVTS_DT_H
 
+#define MT6878_MCU_TS1_0	0
+#define MT6878_MCU_TS1_1	1
+#define MT6878_MCU_TS1_2	2
+#define MT6878_MCU_TS1_3	3
+#define MT6878_MCU_TS2_0	4
+#define MT6878_MCU_TS2_1	5
+#define MT6878_MCU_TS2_2	6
+#define MT6878_MCU_TS2_3	7
+#define MT6878_MCU_TS3_0	8
+#define MT6878_MCU_TS3_1	9
+#define MT6878_MCU_TS3_2	10
+#define MT6878_MCU_TS3_3	11
+#define MT6878_MCU_TS4_0	12
+#define MT6878_MCU_TS4_1	13
+
+#define MT6878_AP_TS5_0		0
+#define MT6878_AP_TS5_1		1
+#define MT6878_AP_TS5_2		2
+#define MT6878_AP_TS6_0		3
+#define MT6878_AP_TS6_1		4
+#define MT6878_AP_TS7_0		5
+#define MT6878_AP_TS7_1		6
+#define MT6878_AP_TS7_2		7
+#define MT6878_AP_TS7_3		8
+
+#define MT6878_GPU_TS8_0	0
+
 #define MT7988_CPU_0		0
 #define MT7988_CPU_1		1
 #define MT7988_ETH2P5G_0	2
