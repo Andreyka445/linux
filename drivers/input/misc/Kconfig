@@ -137,6 +137,22 @@ config INPUT_AW86927
 	  To compile this driver as a module, choose M here: the
 	  module will be called aw86927.
 
+config INPUT_RT6010_HAPTICS
+	tristate "RT6010 haptics support"
+	depends on I2C
+	select INPUT_FF_MEMLESS
+	select REGMAP_I2C
+	help
+	  Say Y here to enable support for the RT6010 LRA haptic
+	  controller.
+
+	  The driver exposes a standard FF_RUMBLE input device and uses a
+	  compact native initialization sequence derived from the vendor
+	  Android driver.
+
+	  To compile this driver as a module, choose M here: the module will
+	  be called rt6010.
+
 config INPUT_BBNSM_PWRKEY
 	tristate "NXP BBNSM Power Key Driver"
 	depends on ARCH_MXC || COMPILE_TEST

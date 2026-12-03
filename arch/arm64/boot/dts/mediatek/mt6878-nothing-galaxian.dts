@@ -176,7 +176,49 @@
 	};
 };
 
+&i2c0 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	clock-frequency = <400000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c0_pins_default>;
+	status = "okay";
+
+	haptic@5f {
+		compatible = "richtek,rt6010";
+		reg = <0x5f>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&haptic_pins_default>;
+		enable-gpios = <&pio 38 GPIO_ACTIVE_HIGH>;
+		interrupt-parent = <&pio>;
+		interrupts = <9 IRQ_TYPE_EDGE_FALLING>;
+		richtek,boost-cfg3 = <0x0a>;
+		richtek,lra-f0 = <871>;
+		status = "okay";
+	};
+};
+
 &pio {
+	i2c0_pins_default: i2c0-default {
+		pins-i2c {
+			pinmux = <PINMUX_GPIO125__FUNC_SCL0>,
+				 <PINMUX_GPIO126__FUNC_SDA0>;
+		};
+	};
+
+	haptic_pins_default: haptic-default {
+		pins-irq {
+			pinmux = <PINMUX_GPIO9__FUNC_GPIO9>;
+			input-enable;
+			bias-pull-up;
+		};
+
+		pins-enable {
+			pinmux = <PINMUX_GPIO38__FUNC_GPIO38>;
+			output-low;
+		};
+	};
+
 	key_gpio_default: key-default {
 		pins-cmd1-dat {
 			pinmux = <PINMUX_GPIO54__FUNC_GPIO54>;
