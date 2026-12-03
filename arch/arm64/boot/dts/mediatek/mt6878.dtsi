@@ -527,6 +527,18 @@
 			status = "disabled";
 		};
 
+		mmc1: mmc@11240000 {
+			compatible = "mediatek,mt6878-mmc";
+			reg = <0x11240000 0x1000>,
+			      <0x11d80000 0x1000>;
+			interrupts = <GIC_SPI 388 IRQ_TYPE_LEVEL_HIGH 0>;
+			clocks = <&topckgen CLK_TOP_MSDC30_1_SEL>,
+				 <&pericfg_ao CLK_PERAOP_MSDC1_H>,
+				 <&pericfg_ao CLK_PERAOP_MSDC1>;
+			clock-names = "source", "hclk", "source_cg";
+			status = "disabled";
+		};
+
 		ufscfg_ao: syscon@112b8000 {
 			compatible = "mediatek,mt6878-ufscfg-ao", "syscon", "simple-mfd";
 			reg = <0x112b8000 0x1000>;

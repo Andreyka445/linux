@@ -4,6 +4,7 @@
 #include "mt6878.dtsi"
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/input.h>
+#include <dt-bindings/pinctrl/mt65xx.h>
 #include <dt-bindings/usb/pd.h>
 
 / {
@@ -77,6 +78,12 @@
 			label = "Volume Down";
 			linux,code = <KEY_VOLUMEDOWN>;
 			gpios = <&pio 54 GPIO_ACTIVE_LOW>;
+		};
+
+		essential-key {
+			label = "Essential Key";
+			linux,code = <KEY_PROG1>;
+			gpios = <&pio 30 GPIO_ACTIVE_LOW>;
 		};
 	};
 
@@ -280,11 +287,70 @@
 
 	key_gpio_default: key-default {
 		pins-cmd1-dat {
-			pinmux = <PINMUX_GPIO54__FUNC_GPIO54>;
+			pinmux = <PINMUX_GPIO54__FUNC_GPIO54>,
+				 <PINMUX_GPIO30__FUNC_GPIO30>;
 			input-enable;
 			bias-pull-up;
 		};
 	};
+
+	mmc1_pins_default: mmc1-default {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO79__FUNC_MSDC1_DAT0>,
+				 <PINMUX_GPIO80__FUNC_MSDC1_DAT1>,
+				 <PINMUX_GPIO81__FUNC_MSDC1_DAT2>,
+				 <PINMUX_GPIO82__FUNC_MSDC1_DAT3>,
+				 <PINMUX_GPIO78__FUNC_MSDC1_CMD>;
+			input-enable;
+			drive-strength = <4>;
+			bias-pull-up = <MTK_PUPD_SET_R1R0_01>;
+		};
+
+		pins-clk {
+			pinmux = <PINMUX_GPIO77__FUNC_MSDC1_CLK>;
+			drive-strength = <4>;
+			bias-pull-down = <MTK_PUPD_SET_R1R0_10>;
+		};
+	};
+
+	mmc1_pins_uhs: mmc1-uhs {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO79__FUNC_MSDC1_DAT0>,
+				 <PINMUX_GPIO80__FUNC_MSDC1_DAT1>,
+				 <PINMUX_GPIO81__FUNC_MSDC1_DAT2>,
+				 <PINMUX_GPIO82__FUNC_MSDC1_DAT3>,
+				 <PINMUX_GPIO78__FUNC_MSDC1_CMD>;
+			input-enable;
+			drive-strength = <4>;
+			bias-pull-up = <MTK_PUPD_SET_R1R0_01>;
+		};
+
+		pins-clk {
+			pinmux = <PINMUX_GPIO77__FUNC_MSDC1_CLK>;
+			drive-strength = <4>;
+			bias-pull-down = <MTK_PUPD_SET_R1R0_10>;
+		};
+	};
+};
+
+&mmc1 {
+	bus-width = <4>;
+	max-frequency = <200000000>;
+	cap-sd-highspeed;
+	sd-uhs-sdr12;
+	sd-uhs-sdr25;
+	sd-uhs-sdr50;
+	sd-uhs-sdr104;
+	sd-uhs-ddr50;
+	cd-gpios = <&pio 14 GPIO_ACTIVE_HIGH>;
+	vmmc-supply = <&mt6369_vmch_eint_low>;
+	vqmmc-supply = <&mt6369_vmc>;
+	no-mmc;
+	no-sdio;
+	pinctrl-names = "default", "state_uhs";
+	pinctrl-0 = <&mmc1_pins_default>;
+	pinctrl-1 = <&mmc1_pins_uhs>;
+	status = "okay";
 };
 
 &u2port {
