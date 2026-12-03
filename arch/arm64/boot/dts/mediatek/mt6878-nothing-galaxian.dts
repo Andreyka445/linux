@@ -342,7 +342,7 @@
 	sd-uhs-sdr50;
 	sd-uhs-sdr104;
 	sd-uhs-ddr50;
-	cd-gpios = <&pio 14 GPIO_ACTIVE_HIGH>;
+	cd-gpios = <&pio 14 GPIO_ACTIVE_LOW>;
 	vmmc-supply = <&mt6369_vmch_eint_low>;
 	vqmmc-supply = <&mt6369_vmc>;
 	no-mmc;
