@@ -35,6 +35,7 @@
 #define SPI_TX_SRC_REG_64		0x002c
 #define SPI_RX_DST_REG_64		0x0030
 #define SPI_CFG3_IPM_REG		0x0040
+#define SPI_CFG5_REG			0x0068
 
 #define SPI_CFG0_SCK_HIGH_OFFSET	0
 #define SPI_CFG0_SCK_LOW_OFFSET		8
@@ -76,6 +77,7 @@
 #define SPI_CMD_TX_ENDIAN		BIT(15)
 #define SPI_CMD_FINISH_IE		BIT(16)
 #define SPI_CMD_PAUSE_IE		BIT(17)
+#define SPI_CMD_CS_PIN_SEL		BIT(18)
 #define SPI_CMD_IPM_NONIDLE_MODE	BIT(19)
 #define SPI_CMD_IPM_SPIM_LOOP		BIT(21)
 #define SPI_CMD_IPM_GET_TICKDLY_OFFSET	22
@@ -128,6 +130,7 @@ struct mtk_spi_compatible {
 	bool dma_ext;
 	bool no_need_unprepare;
 	bool ipm_design;
+	bool sw_cs;
 };
 
 /**
@@ -175,6 +178,7 @@ struct mtk_spi {
 	struct device *dev;
 	dma_addr_t tx_dma;
 	dma_addr_t rx_dma;
+	struct mtk_chip_config default_chip_info;
 };
 
 static const struct mtk_spi_compatible mtk_common_compat;
@@ -221,6 +225,14 @@ static const struct mtk_spi_compatible mt6893_compat = {
 };
 
 static const struct mtk_spi_compatible mt6991_compat = {
+	.need_pad_sel = true,
+	.must_tx = true,
+	.enhance_timing = true,
+	.dma_ext = true,
+	.ipm_design = true,
+};
+
+static const struct mtk_spi_compatible mt6989_compat = {
 	.need_pad_sel = true,
 	.must_tx = true,
 	.enhance_timing = true,
@@ -277,6 +289,9 @@ static const struct of_device_id mtk_spi_of_match[] = {
 	{ .compatible = "mediatek,mt6893-spi",
 		.data = (void *)&mt6893_compat,
 	},
+	{ .compatible = "mediatek,mt6989-spi",
+		.data = (void *)&mt6989_compat,
+	},
 	{}
 };
 MODULE_DEVICE_TABLE(of, mtk_spi_of_match);
@@ -292,6 +307,8 @@ static void mtk_spi_reset(struct mtk_spi *mdata)
 
 	reg_val = readl(mdata->base + SPI_CMD_REG);
 	reg_val &= ~SPI_CMD_RST;
+	if (mdata->dev_comp->sw_cs)
+		reg_val &= ~SPI_CMD_CS_PIN_SEL;
 	writel(reg_val, mdata->base + SPI_CMD_REG);
 }
 
@@ -378,6 +395,8 @@ static int mtk_spi_hw_init(struct spi_controller *host,
 	if (mdata->dev_comp->ipm_design) {
 		/* SPI transfer without idle time until packet length done */
 		reg_val |= SPI_CMD_IPM_NONIDLE_MODE;
+		if (mdata->dev_comp->sw_cs)
+			reg_val |= SPI_CMD_CS_PIN_SEL;
 		if (spi->mode & SPI_LOOP)
 			reg_val |= SPI_CMD_IPM_SPIM_LOOP;
 		else
@@ -424,8 +443,10 @@ static int mtk_spi_hw_init(struct spi_controller *host,
 			reg_val &= ~SPI_CMD_SAMPLE_SEL;
 	}
 
-	/* set finish and pause interrupt always enable */
-	reg_val |= SPI_CMD_FINISH_IE | SPI_CMD_PAUSE_IE;
+	/* set finish interrupt enable; pause interrupt only for HW CS */
+	reg_val |= SPI_CMD_FINISH_IE;
+	if (!mdata->dev_comp->sw_cs)
+		reg_val |= SPI_CMD_PAUSE_IE;
 
 	/* disable dma mode */
 	reg_val &= ~(SPI_CMD_TX_DMA | SPI_CMD_RX_DMA);
@@ -471,6 +492,9 @@ static int mtk_spi_hw_init(struct spi_controller *host,
 static int mtk_spi_prepare_message(struct spi_controller *host,
 				   struct spi_message *msg)
 {
+	struct mtk_spi *mdata = spi_controller_get_devdata(host);
+
+	mtk_spi_reset(mdata);
 	return mtk_spi_hw_init(host, msg->spi);
 }
 
@@ -492,7 +516,17 @@ static void mtk_spi_set_cs(struct spi_device *spi, bool enable)
 		enable = !enable;
 
 	reg_val = readl(mdata->base + SPI_CMD_REG);
-	if (!enable) {
+	if (mdata->dev_comp->sw_cs) {
+		if (!enable) {
+			reg_val |= SPI_CMD_CS_POL;
+			writel(reg_val, mdata->base + SPI_CMD_REG);
+		} else {
+			reg_val &= ~SPI_CMD_CS_POL;
+			writel(reg_val, mdata->base + SPI_CMD_REG);
+			mdata->state = MTK_SPI_IDLE;
+			mtk_spi_reset(mdata);
+		}
+	} else if (!enable) {
 		reg_val |= SPI_CMD_PAUSE_EN;
 		writel(reg_val, mdata->base + SPI_CMD_REG);
 	} else {
@@ -561,6 +595,8 @@ static void mtk_spi_setup_packet(struct spi_controller *host)
 	reg_val &= ~SPI_CFG1_PACKET_LOOP_MASK;
 	reg_val |= (packet_loop - 1) << SPI_CFG1_PACKET_LOOP_OFFSET;
 	writel(reg_val, mdata->base + SPI_CFG1_REG);
+	if (mdata->dev_comp->ipm_design)
+		writel(0, mdata->base + SPI_CFG5_REG);
 }
 
 inline u32 mtk_spi_set_nbit(u32 nbit)
@@ -780,7 +816,7 @@ static int mtk_spi_setup(struct spi_device *spi)
 	struct mtk_spi *mdata = spi_controller_get_devdata(spi->controller);
 
 	if (!spi->controller_data)
-		spi->controller_data = (void *)&mtk_default_chip_info;
+		spi->controller_data = &mdata->default_chip_info;
 
 	if (mdata->dev_comp->need_pad_sel && spi_get_csgpiod(spi, 0))
 		/* CS de-asserted, gpiolib will handle inversion */
@@ -1198,6 +1234,14 @@ static int mtk_spi_probe(struct platform_device *pdev)
 
 	mdata = spi_controller_get_devdata(host);
 	mdata->dev_comp = device_get_match_data(dev);
+	mdata->default_chip_info = mtk_default_chip_info;
+	{
+		u32 tickdly = 0;
+
+		if (!of_property_read_u32_index(dev->of_node, "mediatek,tickdly", 0, &tickdly) &&
+		    tickdly < 8)
+			mdata->default_chip_info.tick_delay = tickdly;
+	}
 
 	if (mdata->dev_comp->enhance_timing)
 		host->mode_bits |= SPI_CS_HIGH;

@@ -559,6 +559,20 @@
 			};
 		};
 
+		spi3: spi@11013000 {
+			compatible = "mediatek,mt6989-spi";
+			reg = <0x11013000 0x100>;
+			interrupts = <GIC_SPI 462 IRQ_TYPE_LEVEL_HIGH 0>;
+			clocks = <&topckgen CLK_TOP_UNIVPLL_D6_D2>,
+				 <&topckgen CLK_TOP_SPI3_SEL>,
+				 <&pericfg_ao CLK_PERAOP_SPI3_B>;
+			clock-names = "parent-clk", "sel-clk", "spi-clk";
+			mediatek,pad-select = <0>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "disabled";
+		};
+
 		imp_iic_wrap_cs: syscon@11281000 {
 			compatible = "mediatek,mt6878-imp_iic_wrap-cs", "syscon";
 			reg = <0x11281000 0x1000>;

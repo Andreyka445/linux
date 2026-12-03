@@ -198,7 +198,66 @@
 	};
 };
 
+&mt6369_vtp {
+	regulator-min-microvolt = <3300000>;
+	regulator-max-microvolt = <3300000>;
+};
+
+&spi3 {
+	cs-gpios = <&pio 69 GPIO_ACTIVE_LOW>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&spi3_pins_default>;
+	status = "okay";
+
+	touchscreen@0 {
+		compatible = "focaltech,ft3683g";
+		reg = <0>;
+		spi-max-frequency = <9600000>;
+		interrupt-parent = <&pio>;
+		interrupts = <7 IRQ_TYPE_EDGE_FALLING>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&touch_pins_default>;
+		dvdd-gpios = <&pio 35 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&pio 6 GPIO_ACTIVE_LOW>;
+		vdd-supply = <&mt6369_vtp>;
+		touchscreen-size-x = <1080>;
+		touchscreen-size-y = <2392>;
+		focaltech,max-touch-number = <10>;
+	};
+};
+
 &pio {
+	spi3_pins_default: spi3-default {
+		pins-spi {
+			pinmux = <PINMUX_GPIO68__FUNC_SPI3_CLK>,
+				 <PINMUX_GPIO70__FUNC_SPI3_MO>,
+				 <PINMUX_GPIO71__FUNC_SPI3_MI>;
+		};
+
+		pins-cs {
+			pinmux = <PINMUX_GPIO69__FUNC_GPIO69>;
+			output-high;
+		};
+	};
+
+	touch_pins_default: touch-default {
+		pins-irq {
+			pinmux = <PINMUX_GPIO7__FUNC_GPIO7>;
+			input-enable;
+			bias-pull-up;
+		};
+
+		pins-reset {
+			pinmux = <PINMUX_GPIO6__FUNC_GPIO6>;
+			output-high;
+		};
+
+		pins-dvdd {
+			pinmux = <PINMUX_GPIO35__FUNC_GPIO35>;
+			output-high;
+		};
+	};
+
 	i2c0_pins_default: i2c0-default {
 		pins-i2c {
 			pinmux = <PINMUX_GPIO125__FUNC_SCL0>,
