@@ -53,7 +53,6 @@
 #define DISP_REG_DSC_CHUNK_SIZE			0x0028
 #define DISP_REG_DSC_BUF_SIZE			0x002c
 #define DISP_REG_DSC_MODE			0x0030
-#define DSC_PARAM_LOAD_MODE			BIT(16)
 #define DISP_REG_DSC_CFG			0x0034
 #define DISP_REG_DSC_PAD			0x0038
 #define DISP_REG_DSC_ENC_WIDTH			0x003c
@@ -281,7 +280,7 @@ static void mtk_dsc_encoder_config(struct device *dev,
 	mtk_ddp_write(cmdq_pkt, chunk_size * dsc->slice_height,
 		      &priv->cmdq_reg, priv->regs, DISP_REG_DSC_BUF_SIZE);
 	mtk_ddp_write(cmdq_pkt,
-		      DSC_PARAM_LOAD_MODE | (dsc->slice_count > 1),
+		      dsc->slice_count > 1,
 		      &priv->cmdq_reg,
 		      priv->regs, DISP_REG_DSC_MODE);
 	mtk_ddp_write(cmdq_pkt, 0x22, &priv->cmdq_reg, priv->regs,
