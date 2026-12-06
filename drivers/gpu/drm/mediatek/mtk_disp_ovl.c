@@ -289,9 +289,7 @@ void mtk_ovl_start(struct device *dev)
 		writel_relaxed(reg & ~BIT(0), ovl->regs + DISP_REG_OVL_PQ_LOOP_CON);
 	}
 
-	writel_relaxed(0x1 | (ovl->data->bypass_shadow ?
-				 OVL_BYPASS_SHADOW : 0),
-		       ovl->regs + DISP_REG_OVL_EN);
+	writel_relaxed(0x00e00001, ovl->regs + DISP_REG_OVL_EN);
 
 	if (ovl->data->force_relay) {
 		unsigned int reg = readl(ovl->regs + DISP_REG_OVL_SRC_CON);
@@ -417,6 +415,7 @@ void mtk_ovl_layer_on(struct device *dev, unsigned int idx,
 	else
 		gmc_value = gmc_thrshd_l | gmc_thrshd_l << 8 |
 			    gmc_thrshd_h << 16 | gmc_thrshd_h << 24;
+	gmc_value = 0x03ff03ff;
 	mtk_ddp_write(cmdq_pkt, gmc_value,
 		      &ovl->cmdq_reg, ovl->regs, DISP_REG_OVL_RDMA_GMC(idx));
 	mtk_ddp_write_mask(cmdq_pkt, BIT(idx), &ovl->cmdq_reg, ovl->regs,

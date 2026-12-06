@@ -509,15 +509,15 @@ static void mtk_dsi_configure_buffer(struct mtk_dsi *dsi)
 	 */
 	mtk_dsi_mask(dsi, DSI_BUF_CON1, GENMASK(14, 0), 0);
 	mtk_dsi_mask(dsi, DSI_DEBUG_SEL, MM_RST_SEL, MM_RST_SEL);
-	writel(0x000fffff, dsi->regs + DSI_BUF_SODI_HIGH);
-	writel(0x000001f2, dsi->regs + DSI_BUF_SODI_LOW);
-	writel(0x000001cf, dsi->regs + DSI_BUF_PREULTRA_HIGH);
-	writel(0x000001bd, dsi->regs + DSI_BUF_PREULTRA_LOW);
-	writel(0x000001bd, dsi->regs + DSI_BUF_ULTRA_HIGH);
-	writel(0x00000199, dsi->regs + DSI_BUF_ULTRA_LOW);
-	writel(0x0000010b, dsi->regs + DSI_BUF_URGENT_HIGH);
-	writel(0x000000f9, dsi->regs + DSI_BUF_URGENT_LOW);
-	writel(0x000278d0, dsi->regs + DSI_TX_BUF_RW_TIMES);
+	writel(0x0000060b, dsi->regs + DSI_BUF_SODI_HIGH);
+	writel(0x00000183, dsi->regs + DSI_BUF_SODI_LOW);
+	writel(0x00000167, dsi->regs + DSI_BUF_PREULTRA_HIGH);
+	writel(0x00000159, dsi->regs + DSI_BUF_PREULTRA_LOW);
+	writel(0x00000159, dsi->regs + DSI_BUF_ULTRA_HIGH);
+	writel(0x0000013e, dsi->regs + DSI_BUF_ULTRA_LOW);
+	writel(0x000000cf, dsi->regs + DSI_BUF_URGENT_HIGH);
+	writel(0x000000c1, dsi->regs + DSI_BUF_URGENT_LOW);
+	writel(0x000276b4, dsi->regs + DSI_TX_BUF_RW_TIMES);
 	mtk_dsi_mask(dsi, DSI_BUF_CON0,
 		     BUF_BUF_EN | BUF_VDE_BLOCK_URGENT |
 		     BUF_PREURGENT_EN | BUF_PREURGENT_MODE,
@@ -789,7 +789,12 @@ static int mtk_dsi_poweron(struct mtk_dsi *dsi)
 	}
 	bit_per_pixel = ret;
 
-	if (dsi->driver_data->fixed_data_rate)
+	u32 dt_data_rate = 0;
+
+	if (!of_property_read_u32(dev->of_node, "mediatek,data-rate", &dt_data_rate) &&
+	    dt_data_rate)
+		dsi->data_rate = dt_data_rate;
+	else if (dsi->driver_data->fixed_data_rate)
 		dsi->data_rate = dsi->driver_data->fixed_data_rate;
 	else
 		dsi->data_rate = DIV_ROUND_UP_ULL(dsi->vm.pixelclock * bit_per_pixel,
