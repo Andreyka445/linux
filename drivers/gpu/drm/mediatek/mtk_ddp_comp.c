@@ -63,6 +63,9 @@
 #define DISP_REG_DSC_PPS0			0x0080
 #define DISP_REG_DSC_SHADOW_MT6878		0x0228
 #define DSC_FORCE_COMMIT			BIT(0)
+#define DISP_REG_DSC_VERSION_MT6878		0x0200
+#define DSC_VERSION_MASK			GENMASK(6, 5)
+#define DSC_VERSION_1_1			BIT(5)
 #define DSC_BYPASS_SHADOW			BIT(1)
 
 #define DISP_REG_OD_EN				0x0000
@@ -287,6 +290,10 @@ static void mtk_dsc_encoder_config(struct device *dev,
 		      DISP_REG_DSC_PAD);
 	mtk_ddp_write_mask(cmdq_pkt, DSC_CKSM_CAL_EN, &priv->cmdq_reg,
 			   priv->regs, DISP_REG_DSC_DBG_CON, DSC_CKSM_CAL_EN);
+
+	mtk_ddp_write_mask(cmdq_pkt, DSC_VERSION_1_1, &priv->cmdq_reg,
+			   priv->regs, DISP_REG_DSC_VERSION_MT6878,
+			   DSC_VERSION_MASK);
 
 	reg_val = (dsc->line_buf_depth & 0xf) |
 		  (dsc->bits_per_component << 4) |
