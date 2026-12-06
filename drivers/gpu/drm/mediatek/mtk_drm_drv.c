@@ -178,6 +178,8 @@ static const unsigned int mt8186_mtk_ddp_ext[] = {
 
 static const unsigned int mt6878_mtk_ddp_main[] = {
 	DDP_COMPONENT_OVL_2L0,
+	DDP_COMPONENT_OVL_2L1,
+	DDP_COMPONENT_OVL_2L2,
 	DDP_COMPONENT_DSC0,
 	DDP_COMPONENT_DSI0,
 };
