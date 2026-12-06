@@ -141,6 +141,12 @@ static int scpsys_hwv_infra_request(struct scpsys_domain *pd, bool enable)
 	ret = (long)res.a0;
 	if (ret > 0)
 		ret = -EIO;
+	/* MT6878 vendor firmware denies this optional hint but permits HWV. */
+	if (ret == -EPERM) {
+		dev_warn_once(scpsys->dev,
+			      "optional HWCCF infra request denied; continuing\n");
+		ret = 0;
+	}
 	if (ret) {
 		if (enable)
 			scpsys->infra_req_count--;
