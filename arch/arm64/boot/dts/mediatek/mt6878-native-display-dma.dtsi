@@ -22,7 +22,7 @@
 		clocks = <&mmsys CLK_MM_SMI_COMMON>,
 			 <&mmsys CLK_MM_SMI_COMMON>;
 		clock-names = "apb", "smi";
-		power-domains = <&disp>;
+		power-domains = <&spm MT6878_POWER_DOMAIN_DISP>;
 		status = "disabled";
 	};
 
