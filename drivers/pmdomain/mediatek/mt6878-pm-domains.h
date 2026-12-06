@@ -7,9 +7,17 @@
 #include "mtk-pm-domains.h"
 
 #define MT6878_PERI_PROT_AUDIO		BIT(6)
+#define MT6878_MD_PROT_MFG0		BIT(4)
+#define MT6878_INFRA_PROT_MFG0		BIT(9)
 #define MT6878_PERI_PROT_SET		0x0c84
 #define MT6878_PERI_PROT_CLR		0x0c88
 #define MT6878_PERI_PROT_STA		0x0c8c
+#define MT6878_MD_PROT_SET		0x0ca4
+#define MT6878_MD_PROT_CLR		0x0ca8
+#define MT6878_MD_PROT_STA		0x0cac
+#define MT6878_INFRA_PROT_SET		0x0c44
+#define MT6878_INFRA_PROT_CLR		0x0c48
+#define MT6878_INFRA_PROT_STA		0x0c4c
 
 static enum scpsys_bus_prot_block scpsys_bus_prot_blocks_mt6878[] = {
 	BUS_PROT_BLOCK_INFRA,
@@ -32,6 +40,27 @@ scpsys_domain_data_mt6878[MT6878_POWER_DOMAIN_NR] = {
 					MT6878_PERI_PROT_STA),
 		},
 		.caps = MTK_SCPD_STATUS_IN_CTL,
+	},
+	[MT6878_POWER_DOMAIN_MFG0_SHUTDOWN] = {
+		.name = "mfg0-shutdown",
+		.sta_mask = GENMASK(31, 30),
+		.ctl_offs = 0x0eb4,
+		.pwr_sta_offs = 0x0eb4,
+		.pwr_sta2nd_offs = 0x0eb4,
+		.sram_pdn_bits = BIT(8),
+		.sram_pdn_ack_bits = BIT(12),
+		.bp_cfg = {
+			BUS_PROT_WR_IGN(INFRA, MT6878_MD_PROT_MFG0,
+					MT6878_MD_PROT_SET,
+					MT6878_MD_PROT_CLR,
+					MT6878_MD_PROT_STA),
+			BUS_PROT_WR_IGN(INFRA, MT6878_INFRA_PROT_MFG0,
+					MT6878_INFRA_PROT_SET,
+					MT6878_INFRA_PROT_CLR,
+					MT6878_INFRA_PROT_STA),
+		},
+		.caps = MTK_SCPD_KEEP_DEFAULT_OFF | MTK_SCPD_SRAM_ISO |
+			MTK_SCPD_STATUS_IN_CTL,
 	},
 };
 
