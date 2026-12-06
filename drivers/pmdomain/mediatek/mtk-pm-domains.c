@@ -18,6 +18,7 @@
 
 #include "mt6735-pm-domains.h"
 #include "mt6795-pm-domains.h"
+#include "mt6878-pm-domains.h"
 #include "mt6893-pm-domains.h"
 #include "mt8167-pm-domains.h"
 #include "mt8173-pm-domains.h"
@@ -38,6 +39,8 @@
 #define PWR_CLK_DIS_BIT			BIT(4)
 #define PWR_SRAM_CLKISO_BIT		BIT(5)
 #define PWR_SRAM_ISOINT_B_BIT		BIT(6)
+#define PWR_ACK_BIT			BIT(30)
+#define PWR_ACK_2ND_BIT			BIT(31)
 
 #define PWR_RTFF_SAVE			BIT(24)
 #define PWR_RTFF_NRESTORE		BIT(25)
@@ -72,6 +75,12 @@ static bool scpsys_domain_is_on(struct scpsys_domain *pd)
 {
 	struct scpsys *scpsys = pd->scpsys;
 	u32 status, status2;
+
+	if (MTK_SCPD_CAPS(pd, MTK_SCPD_STATUS_IN_CTL)) {
+		regmap_read(scpsys->base, pd->data->ctl_offs, &status);
+		return (status & (PWR_ACK_BIT | PWR_ACK_2ND_BIT)) ==
+		       (PWR_ACK_BIT | PWR_ACK_2ND_BIT);
+	}
 
 	regmap_read(scpsys->base, pd->data->pwr_sta_offs, &status);
 	status &= pd->data->sta_mask;
@@ -898,6 +907,10 @@ static const struct of_device_id scpsys_of_match[] = {
 	{
 		.compatible = "mediatek,mt6795-power-controller",
 		.data = &mt6795_scpsys_data,
+	},
+	{
+		.compatible = "mediatek,mt6878-power-controller",
+		.data = &mt6878_scpsys_data,
 	},
 	{
 		.compatible = "mediatek,mt6893-power-controller",
