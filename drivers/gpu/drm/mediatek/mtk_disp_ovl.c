@@ -25,6 +25,7 @@
 #define OVL_FME_START_INT				BIT(14)
 #define DISP_REG_OVL_INTSTA			0x0008
 #define DISP_REG_OVL_EN				0x000c
+#define OVL_BYPASS_SHADOW				BIT(22)
 #define DISP_REG_OVL_RST			0x0014
 #define DISP_REG_OVL_ROI_SIZE			0x0020
 #define DISP_REG_OVL_DATAPATH_CON		0x0024
@@ -152,6 +153,7 @@ struct mtk_disp_ovl_data {
 	size_t num_formats;
 	bool supports_clrfmt_ext;
 	u32 vblank_irq_mask;
+	bool bypass_shadow;
 };
 
 /*
@@ -271,7 +273,10 @@ void mtk_ovl_start(struct device *dev)
 		reg = reg | OVL_LAYER_SMI_ID_EN;
 		writel_relaxed(reg, ovl->regs + DISP_REG_OVL_DATAPATH_CON);
 	}
-	writel_relaxed(0x1, ovl->regs + DISP_REG_OVL_EN);
+
+	writel_relaxed(0x1 | (ovl->data->bypass_shadow ?
+				 OVL_BYPASS_SHADOW : 0),
+		       ovl->regs + DISP_REG_OVL_EN);
 }
 
 void mtk_ovl_stop(struct device *dev)
@@ -739,6 +744,7 @@ static const struct mtk_disp_ovl_data mt6878_ovl_2l_driver_data = {
 	.formats = mt8173_formats,
 	.num_formats = ARRAY_SIZE(mt8173_formats),
 	.vblank_irq_mask = OVL_FME_START_INT,
+	.bypass_shadow = true,
 };
 
 static const struct mtk_disp_ovl_data mt8195_ovl_driver_data = {
