@@ -18,6 +18,7 @@
 #include <video/mipi_display.h>
 #include <video/videomode.h>
 
+#include <drm/display/drm_dsc.h>
 #include <drm/drm_atomic_helper.h>
 #include <drm/drm_bridge.h>
 #include <drm/drm_bridge_connector.h>
@@ -71,11 +72,12 @@
 
 #define DSI_PSCTRL		0x1c
 #define DSI_PS_WC			GENMASK(13, 0)
-#define DSI_PS_SEL			GENMASK(17, 16)
+#define DSI_PS_SEL			GENMASK(19, 16)
 #define PACKED_PS_16BIT_RGB565		0
 #define PACKED_PS_18BIT_RGB666		1
 #define LOOSELY_PS_24BIT_RGB666		2
 #define PACKED_PS_24BIT_RGB888		3
+#define COMPRESSED_PS_24BIT_RGB888	5
 
 #define DSI_VSA_NL		0x20
 #define DSI_VBP_NL		0x24
@@ -397,7 +399,7 @@ static void mtk_dsi_rxtx_control(struct mtk_dsi *dsi)
 
 static void mtk_dsi_ps_control(struct mtk_dsi *dsi, bool config_vact)
 {
-	u32 dsi_buf_bpp, ps_val, ps_wc, vact_nl;
+	u32 dsi_buf_bpp, ps_sel, ps_val, ps_wc, vact_nl;
 
 	if (dsi->format == MIPI_DSI_FMT_RGB565)
 		dsi_buf_bpp = 2;
@@ -405,15 +407,25 @@ static void mtk_dsi_ps_control(struct mtk_dsi *dsi, bool config_vact)
 		dsi_buf_bpp = 3;
 
 	/* Word count */
-	ps_wc = FIELD_PREP(DSI_PS_WC, dsi->vm.hactive * dsi_buf_bpp);
-	ps_val = ps_wc;
+	if (dsi->dsc) {
+		ps_wc = dsi->dsc->slice_chunk_size * dsi->dsc->slice_count;
+		ps_sel = COMPRESSED_PS_24BIT_RGB888;
+	} else {
+		ps_wc = dsi->vm.hactive * dsi_buf_bpp;
+		ps_sel = PACKED_PS_24BIT_RGB888;
+	}
+
+	if (WARN_ON(!ps_wc || ps_wc > FIELD_MAX(DSI_PS_WC)))
+		return;
+
+	ps_val = FIELD_PREP(DSI_PS_WC, ps_wc);
 
 	/* Pixel Stream type */
-	switch (dsi->format) {
+	switch (dsi->dsc ? MIPI_DSI_FMT_RGB888 : dsi->format) {
 	default:
 		fallthrough;
 	case MIPI_DSI_FMT_RGB888:
-		ps_val |= FIELD_PREP(DSI_PS_SEL, PACKED_PS_24BIT_RGB888);
+		ps_val |= FIELD_PREP(DSI_PS_SEL, ps_sel);
 		break;
 	case MIPI_DSI_FMT_RGB666:
 		ps_val |= FIELD_PREP(DSI_PS_SEL, LOOSELY_PS_24BIT_RGB666);
@@ -431,6 +443,13 @@ static void mtk_dsi_ps_control(struct mtk_dsi *dsi, bool config_vact)
 		writel(vact_nl, dsi->regs + DSI_VACT_NL);
 		writel(ps_wc, dsi->regs + DSI_HSTX_CKL_WC);
 	}
+
+	if (dsi->driver_data->has_size_ctl && dsi->dsc)
+		writel(FIELD_PREP(DSI_HEIGHT, dsi->vm.vactive) |
+		       FIELD_PREP(DSI_WIDTH,
+				  DIV_ROUND_UP(ps_wc, dsi_buf_bpp)),
+		       dsi->regs + DSI_SIZE_CON);
+
 	writel(ps_val, dsi->regs + DSI_PSCTRL);
 }
 
