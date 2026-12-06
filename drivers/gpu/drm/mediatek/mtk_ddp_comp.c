@@ -326,7 +326,7 @@ static void mtk_dsc_encoder_config(struct device *dev,
 
 		reg_val = 0;
 		for (j = 0; j < 4 && i + j < DSC_NUM_BUF_RANGES - 1; j++)
-			reg_val |= (dsc->rc_buf_thresh[i + j] >> 6) << (j * 8);
+			reg_val |= dsc->rc_buf_thresh[i + j] << (j * 8);
 		mtk_ddp_write(cmdq_pkt, reg_val, &priv->cmdq_reg, priv->regs,
 			      DISP_REG_DSC_PPS0 + 0x20 + i);
 	}
