@@ -17,6 +17,8 @@
 #define MTK_SCPD_MODEM_PWRSEQ		BIT(10)
 #define MTK_SCPD_SKIP_RESET_B		BIT(11)
 #define MTK_SCPD_STATUS_IN_CTL		BIT(12)
+#define MTK_SCPD_HWV_OPS		BIT(13)
+#define MTK_SCPD_INFRA_REQ_OPT		BIT(14)
 #define MTK_SCPD_CAPS(_scpd, _x)	((_scpd)->data->caps & (_x))
 
 #define SPM_VDE_PWR_CON			0x0210
@@ -146,6 +148,13 @@ struct scpsys_domain_data {
 	u32 sram_pdn_ack_bits;
 	int ext_buck_iso_offs;
 	u32 ext_buck_iso_mask;
+	u32 hwv_done_offs;
+	u32 hwv_set_offs;
+	u32 hwv_clr_offs;
+	u32 hwv_en_offs;
+	u32 hwv_set_sta_offs;
+	u32 hwv_clr_sta_offs;
+	u8 hwv_shift;
 	u16 caps;
 	enum scpsys_rtff_type rtff_type;
 	const struct scpsys_bus_prot_data bp_cfg[SPM_MAX_BUS_PROT_DATA];

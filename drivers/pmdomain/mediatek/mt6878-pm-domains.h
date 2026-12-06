@@ -18,6 +18,10 @@
 #define MT6878_INFRA_PROT_SET		0x0c44
 #define MT6878_INFRA_PROT_CLR		0x0c48
 #define MT6878_INFRA_PROT_STA		0x0c4c
+#define MT6878_MMSYS_PROT_DISP		(BIT(0) | BIT(1) | BIT(18))
+#define MT6878_MMSYS_PROT_SET		0x0c14
+#define MT6878_MMSYS_PROT_CLR		0x0c18
+#define MT6878_MMSYS_PROT_STA		0x0c1c
 
 static enum scpsys_bus_prot_block scpsys_bus_prot_blocks_mt6878[] = {
 	BUS_PROT_BLOCK_INFRA,
@@ -61,6 +65,33 @@ scpsys_domain_data_mt6878[MT6878_POWER_DOMAIN_NR] = {
 		},
 		.caps = MTK_SCPD_KEEP_DEFAULT_OFF | MTK_SCPD_SRAM_ISO |
 			MTK_SCPD_STATUS_IN_CTL,
+	},
+	[MT6878_POWER_DOMAIN_MM_INFRA] = {
+		.name = "mm-infra",
+		.hwv_done_offs = 0x141c,
+		.hwv_set_offs = 0x0198,
+		.hwv_clr_offs = 0x019c,
+		.hwv_en_offs = 0x1410,
+		.hwv_set_sta_offs = 0x146c,
+		.hwv_clr_sta_offs = 0x1470,
+		.hwv_shift = 0,
+		.caps = MTK_SCPD_HWV_OPS | MTK_SCPD_INFRA_REQ_OPT,
+	},
+	[MT6878_POWER_DOMAIN_DISP] = {
+		.name = "disp",
+		.sta_mask = GENMASK(31, 30),
+		.ctl_offs = 0x0e70,
+		.pwr_sta_offs = 0x0e70,
+		.pwr_sta2nd_offs = 0x0e70,
+		.sram_pdn_bits = BIT(8),
+		.sram_pdn_ack_bits = BIT(12),
+		.bp_cfg = {
+			BUS_PROT_WR_IGN(INFRA, MT6878_MMSYS_PROT_DISP,
+					MT6878_MMSYS_PROT_SET,
+					MT6878_MMSYS_PROT_CLR,
+					MT6878_MMSYS_PROT_STA),
+		},
+		.caps = MTK_SCPD_STATUS_IN_CTL,
 	},
 };
 
