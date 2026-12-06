@@ -194,6 +194,7 @@ struct mtk_dsi_driver_data {
 	bool has_size_ctl;
 	bool cmdq_long_packet_ctl;
 	bool support_per_frame_lp;
+	bool force_cmd_mode_on_poweron;
 };
 
 struct mtk_dsi {
@@ -723,6 +724,9 @@ static int mtk_dsi_poweron(struct mtk_dsi *dsi)
 		       dsi->regs + dsi->driver_data->reg_shadow_dbg_off);
 
 	mtk_dsi_reset_engine(dsi);
+	if (dsi->driver_data->force_cmd_mode_on_poweron)
+		mtk_dsi_set_cmd_mode(dsi);
+
 	mtk_dsi_phy_timconfig(dsi);
 
 	mtk_dsi_ps_control(dsi, true);
@@ -1306,6 +1310,7 @@ static const struct mtk_dsi_driver_data mt6878_dsi_driver_data = {
 	.fixed_data_rate = 1140000000,
 	.has_shadow_ctl = true,
 	.has_size_ctl = true,
+	.force_cmd_mode_on_poweron = true,
 };
 
 static const struct mtk_dsi_driver_data mt8183_dsi_driver_data = {
@@ -1314,6 +1319,7 @@ static const struct mtk_dsi_driver_data mt8183_dsi_driver_data = {
 	.reg_shadow_dbg_off = 0x190,
 	.has_shadow_ctl = true,
 	.has_size_ctl = true,
+	.force_cmd_mode_on_poweron = true,
 };
 
 static const struct mtk_dsi_driver_data mt8186_dsi_driver_data = {
@@ -1322,6 +1328,7 @@ static const struct mtk_dsi_driver_data mt8186_dsi_driver_data = {
 	.reg_shadow_dbg_off = 0xc00,
 	.has_shadow_ctl = true,
 	.has_size_ctl = true,
+	.force_cmd_mode_on_poweron = true,
 };
 
 static const struct mtk_dsi_driver_data mt8188_dsi_driver_data = {
@@ -1330,6 +1337,7 @@ static const struct mtk_dsi_driver_data mt8188_dsi_driver_data = {
 	.reg_shadow_dbg_off = 0xc00,
 	.has_shadow_ctl = true,
 	.has_size_ctl = true,
+	.force_cmd_mode_on_poweron = true,
 	.cmdq_long_packet_ctl = true,
 	.support_per_frame_lp = true,
 };
