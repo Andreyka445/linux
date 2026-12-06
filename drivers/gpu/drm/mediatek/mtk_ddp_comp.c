@@ -46,6 +46,7 @@
 #define DSC_DUAL_INOUT				BIT(2)
 #define DSC_BYPASS				BIT(4)
 #define DSC_UFOE_SEL				BIT(16)
+#define DISP_REG_DSC_SPR			0x0014
 #define DISP_REG_DSC_PIC_W			0x0018
 #define DISP_REG_DSC_PIC_H			0x001c
 #define DISP_REG_DSC_SLICE_W			0x0020
@@ -254,6 +255,8 @@ static void mtk_dsc_encoder_config(struct device *dev,
 	pad_num = DIV_ROUND_UP(chunk_size * dsc->slice_count, 3) * 3 -
 		  chunk_size * dsc->slice_count;
 
+	mtk_ddp_write(cmdq_pkt, 0, &priv->cmdq_reg, priv->regs,
+		      DISP_REG_DSC_SPR);
 	mtk_ddp_write(cmdq_pkt, 0x800002d9, &priv->cmdq_reg, priv->regs,
 		      DISP_REG_DSC_OBUF);
 	mtk_ddp_write(cmdq_pkt, dsc->pic_width << 16 | dsc->slice_width,

@@ -69,9 +69,10 @@
 #define EXT_TE_EDGE			BIT(10)
 #define MAX_RTN_SIZE			GENMASK(15, 12)
 #define HSTX_CKLP_EN			BIT(16)
+#define EXT_TE_TIME_VM			GENMASK(23, 20)
 
 #define DSI_PSCTRL		0x1c
-#define DSI_PS_WC			GENMASK(13, 0)
+#define DSI_PS_WC			GENMASK(14, 0)
 #define DSI_PS_SEL			GENMASK(19, 16)
 #define PACKED_PS_16BIT_RGB565		0
 #define PACKED_PS_18BIT_RGB666		1
@@ -99,6 +100,25 @@
 
 #define DSI_HSTX_CKL_WC		0x64
 #define HSTX_CKL_WC			GENMASK(15, 2)
+
+#define DSI_DEBUG_SEL		0x170
+#define MM_RST_SEL			BIT(10)
+
+#define DSI_BUF_CON0		0x400
+#define BUF_BUF_EN			BIT(0)
+#define BUF_VDE_BLOCK_URGENT		BIT(3)
+#define BUF_PREURGENT_EN		BIT(20)
+#define BUF_PREURGENT_MODE		BIT(21)
+#define DSI_BUF_CON1		0x404
+#define DSI_TX_BUF_RW_TIMES	0x410
+#define DSI_BUF_SODI_HIGH	0x414
+#define DSI_BUF_SODI_LOW	0x418
+#define DSI_BUF_PREULTRA_HIGH	0x424
+#define DSI_BUF_PREULTRA_LOW	0x428
+#define DSI_BUF_ULTRA_HIGH	0x42c
+#define DSI_BUF_ULTRA_LOW	0x430
+#define DSI_BUF_URGENT_HIGH	0x434
+#define DSI_BUF_URGENT_LOW	0x438
 
 #define DSI_RX_DATA0		0x74
 #define DSI_RX_DATA1		0x78
@@ -192,8 +212,15 @@ struct mtk_dsi_driver_data {
 	const u32 reg_vm_cmd_off;
 	const u32 reg_shadow_dbg_off;
 	const u32 fixed_data_rate;
+	const u32 phy_timcon[4];
 	bool has_shadow_ctl;
 	bool has_size_ctl;
+	bool mt6878_video_timing;
+	bool has_dsi_buffer;
+	bool ignore_no_eot;
+	bool skip_hstx_ckl_wc;
+	bool preserve_psctrl;
+	bool ext_te_time_vm;
 	bool cmdq_long_packet_ctl;
 	bool support_per_frame_lp;
 	bool force_cmd_mode_on_poweron;
@@ -252,6 +279,18 @@ static void mtk_dsi_phy_timconfig(struct mtk_dsi *dsi)
 	u32 timcon0, timcon1, timcon2, timcon3;
 	u32 data_rate_mhz = DIV_ROUND_UP(dsi->data_rate, HZ_PER_MHZ);
 	struct mtk_phy_timing *timing = &dsi->phy_timing;
+
+	if (dsi->driver_data->phy_timcon[0]) {
+		writel(dsi->driver_data->phy_timcon[0],
+		       dsi->regs + DSI_PHY_TIMECON0);
+		writel(dsi->driver_data->phy_timcon[1],
+		       dsi->regs + DSI_PHY_TIMECON1);
+		writel(dsi->driver_data->phy_timcon[2],
+		       dsi->regs + DSI_PHY_TIMECON2);
+		writel(dsi->driver_data->phy_timcon[3],
+		       dsi->regs + DSI_PHY_TIMECON3);
+		return;
+	}
 
 	timing->lpx = (60 * data_rate_mhz / (8 * 1000)) + 1;
 	timing->da_hs_prepare = (80 * data_rate_mhz + 4 * 1000) / 8000;
@@ -391,7 +430,8 @@ static void mtk_dsi_rxtx_control(struct mtk_dsi *dsi)
 	if (dsi->mode_flags & MIPI_DSI_CLOCK_NON_CONTINUOUS)
 		regval |= HSTX_CKLP_EN;
 
-	if (dsi->mode_flags & MIPI_DSI_MODE_NO_EOT_PACKET)
+	if ((dsi->mode_flags & MIPI_DSI_MODE_NO_EOT_PACKET) &&
+	    !dsi->driver_data->ignore_no_eot)
 		regval |= DIS_EOT;
 
 	writel(regval, dsi->regs + DSI_TXRX_CTRL);
@@ -441,7 +481,8 @@ static void mtk_dsi_ps_control(struct mtk_dsi *dsi, bool config_vact)
 	if (config_vact) {
 		vact_nl = FIELD_PREP(VACT_NL, dsi->vm.vactive);
 		writel(vact_nl, dsi->regs + DSI_VACT_NL);
-		writel(ps_wc, dsi->regs + DSI_HSTX_CKL_WC);
+		if (!dsi->driver_data->skip_hstx_ckl_wc)
+			writel(ps_wc, dsi->regs + DSI_HSTX_CKL_WC);
 	}
 
 	if (dsi->driver_data->has_size_ctl && dsi->dsc)
@@ -450,7 +491,37 @@ static void mtk_dsi_ps_control(struct mtk_dsi *dsi, bool config_vact)
 				  DIV_ROUND_UP(ps_wc, dsi_buf_bpp)),
 		       dsi->regs + DSI_SIZE_CON);
 
-	writel(ps_val, dsi->regs + DSI_PSCTRL);
+	if (dsi->driver_data->preserve_psctrl)
+		mtk_dsi_mask(dsi, DSI_PSCTRL, DSI_PS_WC | DSI_PS_SEL,
+			     ps_val);
+	else
+		writel(ps_val, dsi->regs + DSI_PSCTRL);
+}
+
+static void mtk_dsi_configure_buffer(struct mtk_dsi *dsi)
+{
+	if (!dsi->driver_data->has_dsi_buffer)
+		return;
+
+	/*
+	 * MT6878 N4 video-mode FIFO thresholds at 1140 Mbps. Preserve the
+	 * SRAM capacity field and buffer ownership bits programmed by hardware.
+	 */
+	mtk_dsi_mask(dsi, DSI_BUF_CON1, GENMASK(14, 0), 0);
+	mtk_dsi_mask(dsi, DSI_DEBUG_SEL, MM_RST_SEL, MM_RST_SEL);
+	writel(0x000fffff, dsi->regs + DSI_BUF_SODI_HIGH);
+	writel(0x000001f2, dsi->regs + DSI_BUF_SODI_LOW);
+	writel(0x000001cf, dsi->regs + DSI_BUF_PREULTRA_HIGH);
+	writel(0x000001bd, dsi->regs + DSI_BUF_PREULTRA_LOW);
+	writel(0x000001bd, dsi->regs + DSI_BUF_ULTRA_HIGH);
+	writel(0x00000199, dsi->regs + DSI_BUF_ULTRA_LOW);
+	writel(0x0000010b, dsi->regs + DSI_BUF_URGENT_HIGH);
+	writel(0x000000f9, dsi->regs + DSI_BUF_URGENT_LOW);
+	writel(0x000278d0, dsi->regs + DSI_TX_BUF_RW_TIMES);
+	mtk_dsi_mask(dsi, DSI_BUF_CON0,
+		     BUF_BUF_EN | BUF_VDE_BLOCK_URGENT |
+		     BUF_PREURGENT_EN | BUF_PREURGENT_MODE,
+		     BUF_BUF_EN | BUF_PREURGENT_EN);
 }
 
 static void mtk_dsi_config_vdo_timing_per_frame_lp(struct mtk_dsi *dsi)
@@ -598,6 +669,14 @@ static void mtk_dsi_config_vdo_timing(struct mtk_dsi *dsi)
 		writel(FIELD_PREP(DSI_HEIGHT, vm->vactive) |
 			FIELD_PREP(DSI_WIDTH, vm->hactive),
 			dsi->regs + DSI_SIZE_CON);
+
+	if (dsi->driver_data->mt6878_video_timing) {
+		writel(0x02c, dsi->regs + DSI_HSA_WC);
+		writel(0x070, dsi->regs + DSI_HBP_WC);
+		writel(0x1fc, dsi->regs + DSI_HFP_WC);
+		mtk_dsi_ps_control(dsi, false);
+		return;
+	}
 
 	if (dsi->driver_data->support_per_frame_lp)
 		mtk_dsi_config_vdo_timing_per_frame_lp(dsi);
@@ -802,6 +881,7 @@ static void mtk_dsi_lane_ready(struct mtk_dsi *dsi)
 	if (!dsi->lanes_ready) {
 		dsi->lanes_ready = true;
 		mtk_dsi_rxtx_control(dsi);
+		mtk_dsi_configure_buffer(dsi);
 		usleep_range(30, 100);
 		mtk_dsi_reset_dphy(dsi);
 		mtk_dsi_clk_ulp_mode_leave(dsi);
@@ -818,6 +898,9 @@ static void mtk_output_dsi_enable(struct mtk_dsi *dsi)
 		return;
 
 	mtk_dsi_lane_ready(dsi);
+	if (dsi->driver_data->ext_te_time_vm)
+		mtk_dsi_mask(dsi, DSI_TXRX_CTRL, EXT_TE_TIME_VM,
+			     FIELD_PREP(EXT_TE_TIME_VM, 1));
 	mtk_dsi_set_mode(dsi);
 	mtk_dsi_clk_hs_mode(dsi, 1);
 
@@ -1327,8 +1410,20 @@ static const struct mtk_dsi_driver_data mt6878_dsi_driver_data = {
 	.reg_vm_cmd_off = 0x200,
 	.reg_shadow_dbg_off = 0xc00,
 	.fixed_data_rate = 1140000000,
+	.phy_timcon = {
+		0x0c140a0c,
+		0x1337102c,
+		0x0b290103,
+		0x00121409,
+	},
 	.has_shadow_ctl = true,
 	.has_size_ctl = true,
+	.mt6878_video_timing = true,
+	.has_dsi_buffer = true,
+	.ignore_no_eot = true,
+	.skip_hstx_ckl_wc = true,
+	.preserve_psctrl = true,
+	.ext_te_time_vm = true,
 	.force_cmd_mode_on_poweron = true,
 };
 

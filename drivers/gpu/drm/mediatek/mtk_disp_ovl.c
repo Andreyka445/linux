@@ -29,6 +29,7 @@
 #define DISP_REG_OVL_RST			0x0014
 #define DISP_REG_OVL_ROI_SIZE			0x0020
 #define DISP_REG_OVL_DATAPATH_CON		0x0024
+#define DISP_REG_OVL_PQ_LOOP_CON		0x02e0
 #define OVL_LAYER_SMI_ID_EN				BIT(0)
 #define OVL_BGCLR_SEL_IN				BIT(2)
 #define OVL_LAYER_AFBC_EN(n)				BIT(4+n)
@@ -154,6 +155,8 @@ struct mtk_disp_ovl_data {
 	bool supports_clrfmt_ext;
 	u32 vblank_irq_mask;
 	bool bypass_shadow;
+	bool reset_on_start;
+	bool force_relay;
 };
 
 /*
@@ -274,9 +277,27 @@ void mtk_ovl_start(struct device *dev)
 		writel_relaxed(reg, ovl->regs + DISP_REG_OVL_DATAPATH_CON);
 	}
 
+	if (ovl->data->reset_on_start) {
+		writel(BIT(0), ovl->regs + DISP_REG_OVL_RST);
+		writel(0, ovl->regs + DISP_REG_OVL_RST);
+		writel(0, ovl->regs + DISP_REG_OVL_INTSTA);
+	}
+
+	if (ovl->data->force_relay) {
+		unsigned int reg = readl(ovl->regs + DISP_REG_OVL_PQ_LOOP_CON);
+
+		writel_relaxed(reg & ~BIT(0), ovl->regs + DISP_REG_OVL_PQ_LOOP_CON);
+	}
+
 	writel_relaxed(0x1 | (ovl->data->bypass_shadow ?
 				 OVL_BYPASS_SHADOW : 0),
 		       ovl->regs + DISP_REG_OVL_EN);
+
+	if (ovl->data->force_relay) {
+		unsigned int reg = readl(ovl->regs + DISP_REG_OVL_SRC_CON);
+
+		writel_relaxed(reg | BIT(8), ovl->regs + DISP_REG_OVL_SRC_CON);
+	}
 }
 
 void mtk_ovl_stop(struct device *dev)
@@ -335,8 +356,12 @@ void mtk_ovl_config(struct device *dev, unsigned int w,
 	mtk_ddp_write_relaxed(cmdq_pkt, OVL_COLOR_ALPHA, &ovl->cmdq_reg,
 			      ovl->regs, DISP_REG_OVL_ROI_BGCLR);
 
-	mtk_ddp_write(cmdq_pkt, 0x1, &ovl->cmdq_reg, ovl->regs, DISP_REG_OVL_RST);
-	mtk_ddp_write(cmdq_pkt, 0x0, &ovl->cmdq_reg, ovl->regs, DISP_REG_OVL_RST);
+	if (!ovl->data->reset_on_start) {
+		mtk_ddp_write(cmdq_pkt, 0x1, &ovl->cmdq_reg, ovl->regs,
+			      DISP_REG_OVL_RST);
+		mtk_ddp_write(cmdq_pkt, 0x0, &ovl->cmdq_reg, ovl->regs,
+			      DISP_REG_OVL_RST);
+	}
 }
 
 unsigned int mtk_ovl_layer_nr(struct device *dev)
@@ -745,6 +770,8 @@ static const struct mtk_disp_ovl_data mt6878_ovl_2l_driver_data = {
 	.num_formats = ARRAY_SIZE(mt8173_formats),
 	.vblank_irq_mask = OVL_FME_START_INT,
 	.bypass_shadow = true,
+	.reset_on_start = true,
+	.force_relay = true,
 };
 
 static const struct mtk_disp_ovl_data mt8195_ovl_driver_data = {
