@@ -380,3 +380,53 @@
 &{/thermal-zones} {
 	/delete-node/ gpu-ts8-0;
 };
+
+&soc {
+	gpueb_mbox: mailbox@13c3fd80 {
+		compatible = "mediatek,mt6878-gpueb-mbox";
+		reg = <0x13c3fd80 0x280>,
+		      <0x13c62000 0x100>;
+		interrupts = <GIC_SPI 273 IRQ_TYPE_LEVEL_HIGH 0>;
+		clocks = <&clk26m>;
+		#mbox-cells = <1>;
+	};
+
+	mali: gpu@13000000 {
+		compatible = "arm,mali-valhall-csf";
+		reg = <0x13000000 0x200000>;
+		interrupts = <GIC_SPI 271 IRQ_TYPE_LEVEL_HIGH 0>,
+			     <GIC_SPI 270 IRQ_TYPE_LEVEL_HIGH 0>,
+			     <GIC_SPI 269 IRQ_TYPE_LEVEL_HIGH 0>;
+		interrupt-names = "job", "mmu", "gpu";
+		clocks = <&clk26m>;
+		mali-supply = <&dummy_vgpu>;
+		operating-points-v2 = <&gpu_opp_table>;
+		power-domains = <&gpueb_probe>;
+	};
+};
+
+&{/} {
+	dummy_vgpu: regulator-vgpu-dummy {
+		compatible = "regulator-fixed";
+		regulator-name = "vgpu-dummy";
+		regulator-min-microvolt = <800000>;
+		regulator-max-microvolt = <800000>;
+		regulator-always-on;
+	};
+
+	gpu_opp_table: opp-table-gpu {
+		compatible = "operating-points-v2";
+
+		opp-500000000 {
+			opp-hz = /bits/ 64 <500000000>;
+			opp-microvolt = <800000>;
+		};
+	};
+
+	gpueb_probe: gpueb-probe {
+		compatible = "nothing,galaxian-gpueb-probe";
+		mboxes = <&gpueb_mbox 1>;
+		mbox-names = "gpufreq";
+		#power-domain-cells = <0>;
+	};
+};
