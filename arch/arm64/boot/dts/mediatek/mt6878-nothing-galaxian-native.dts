@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+/*
+ * Native-display integration for Nothing Phone (3a) Lite (galaxian).
+ */
+
+#include "mt6878-nothing-galaxian.dts"
+#include <dt-bindings/power/mediatek,mt6878-power.h>
+
+/ {
+	model = "Nothing Phone (3a) Lite (native display)";
+
+	aliases {
+		ovl-2l0 = &disp_ovl0_2l;
+		ovl-2l1 = &disp_ovl1_2l;
+		ovl-2l2 = &disp_ovl2_2l;
+		dsc0 = &disp_dsc0;
+		dsi0 = &dsi0;
+	};
+};
+
+/ {
+	chosen {
+		/delete-node/ simplefb@fe0d0000;
+	};
+};
+
+&pio {
+	display_pins: display-pins {
+		te-pin {
+			pinmux = <PINMUX_GPIO89__FUNC_DSI_TE>;
+			input-enable;
+		};
+
+		panel-control-pins {
+			pinmux = <PINMUX_GPIO32__FUNC_GPIO32>,
+				 <PINMUX_GPIO90__FUNC_GPIO90>,
+				 <PINMUX_GPIO193__FUNC_GPIO193>,
+				 <PINMUX_GPIO194__FUNC_GPIO194>;
+			output-high;
+		};
+	};
+};
+
+&soc {
+	mmsys: syscon@14000000 {
+		compatible = "mediatek,mt6878-mmsys0", "syscon";
+		reg = <0x14000000 0x1000>;
+		#clock-cells = <1>;
+	};
+
+	disp_mutex0: mutex@14001000 {
+		compatible = "mediatek,mt6878-disp-mutex";
+		reg = <0x14001000 0x1000>;
+		interrupts = <GIC_SPI 303 IRQ_TYPE_LEVEL_HIGH 0>;
+		clocks = <&mmsys CLK_MM_DISP_MUTEX0>;
+		status = "okay";
+	};
+
+	disp_ovl0_2l: ovl@14002000 {
+		compatible = "mediatek,mt6878-disp-ovl-2l";
+		reg = <0x14002000 0x1000>;
+		interrupts = <GIC_SPI 302 IRQ_TYPE_LEVEL_HIGH 0>;
+		clocks = <&mmsys CLK_MM_DISP_OVL0_2L>;
+		status = "okay";
+	};
+
+	disp_ovl1_2l: ovl@14003000 {
+		compatible = "mediatek,mt6878-disp-ovl-2l";
+		reg = <0x14003000 0x1000>;
+		interrupts = <GIC_SPI 304 IRQ_TYPE_LEVEL_HIGH 0>;
+		clocks = <&mmsys CLK_MM_DISP_OVL1_2L>;
+		status = "okay";
+	};
+
+	disp_ovl2_2l: ovl@14004000 {
+		compatible = "mediatek,mt6878-disp-ovl-2l";
+		reg = <0x14004000 0x1000>;
+		interrupts = <GIC_SPI 305 IRQ_TYPE_LEVEL_HIGH 0>;
+		clocks = <&mmsys CLK_MM_DISP_OVL2_2L>;
+		status = "okay";
+	};
+
+	disp_dsc0: dsc@14019000 {
+		compatible = "mediatek,mt6878-disp-dsc";
+		reg = <0x14019000 0x1000>;
+		interrupts = <GIC_SPI 326 IRQ_TYPE_LEVEL_HIGH 0>;
+		clocks = <&mmsys CLK_MM_DISP_DSC_WRAP0>;
+		status = "okay";
+	};
+
+	dsi0: dsi@1401a000 {
+		compatible = "mediatek,mt6878-dsi";
+		reg = <0x1401a000 0x1000>;
+		interrupts = <GIC_SPI 328 IRQ_TYPE_LEVEL_HIGH 0>;
+		clocks = <&mmsys CLK_MM_DISP_DSI0>,
+			 <&mmsys CLK_MM_DSI0>,
+			 <&mipi_tx0>;
+		clock-names = "engine", "digital", "hs";
+		phys = <&mipi_tx0>;
+		phy-names = "dphy";
+		pinctrl-names = "default";
+		pinctrl-0 = <&display_pins>;
+		mediatek,data-rate = <884000000>;
+		status = "okay";
+
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@1 {
+				reg = <1>;
+
+				dsi0_out: endpoint {
+					remote-endpoint = <&panel_in>;
+				};
+			};
+		};
+
+		panel@0 {
+			compatible = "raydium,rm69220-vxn";
+			reg = <0>;
+			reset-gpios = <&pio 90 GPIO_ACTIVE_HIGH>;
+			vddi-en-gpios = <&pio 32 GPIO_ACTIVE_HIGH>;
+			dvdd-en-gpios = <&pio 193 GPIO_ACTIVE_HIGH>;
+			vci-en-gpios = <&pio 194 GPIO_ACTIVE_HIGH>;
+			raydium,refresh-rate = <60>;
+			status = "okay";
+
+			port {
+				panel_in: endpoint {
+					remote-endpoint = <&dsi0_out>;
+				};
+			};
+		};
+	};
+
+	mipi_tx0: dsi-phy@11e50000 {
+		compatible = "mediatek,mt6878-mipi-tx";
+		reg = <0x11e50000 0x1000>;
+		clocks = <&clk26m>;
+		clock-output-names = "mipi_tx0_pll";
+		#clock-cells = <0>;
+		#phy-cells = <0>;
+		status = "okay";
+	};
+};
+
+#include "mt6878-native-display-dma.dtsi"
+
+&smi_disp_common {
+	/delete-property/ power-domains;
+	status = "disabled";
+};
+
+&smi_larb0 {
+	/delete-property/ power-domains;
+	status = "disabled";
+};
+
+&disp_iommu {
+	/delete-property/ power-domains;
+	status = "disabled";
+};
