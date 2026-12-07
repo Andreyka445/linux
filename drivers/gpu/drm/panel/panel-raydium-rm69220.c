@@ -484,9 +484,7 @@ static int rm69220_unprepare(struct drm_panel *panel)
 
 	mipi_dsi_dcs_set_display_off(ctx->dsi);
 	msleep(20);
-	mipi_dsi_dcs_enter_sleep_mode(ctx->dsi);
-	msleep(120);
-	/* Keep lk_a rail state intact across blank/unprepare */
+	/* Keep lk_a rail and sleep state intact across blank/unprepare */
 	ctx->prepared = false;
 	return 0;
 }
