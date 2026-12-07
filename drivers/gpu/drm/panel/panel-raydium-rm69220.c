@@ -433,64 +433,30 @@ static int rm69220_set_brightness(struct rm69220 *ctx, u16 brightness)
 static int rm69220_prepare(struct drm_panel *panel)
 {
 	struct rm69220 *ctx = to_rm69220(panel);
-	size_t i;
-	int ret;
+	static const u8 page0[] = { 0xfe, 0x00 };
+	u8 rate_cmd[2] = { 0x2f, ctx->refresh_rate == 120 ? 0x05 : 0x07 };
 
-	ctx->prepared = true; return 0;
+	if (ctx->prepared)
+		return 0;
 
-	dev_info(&ctx->dsi->dev, "BISECT: wake-only (no reset/init)\n");
+	mipi_dsi_generic_write(ctx->dsi, page0, sizeof(page0));
+	mipi_dsi_dcs_write_buffer(ctx->dsi, rate_cmd, sizeof(rate_cmd));
 	mipi_dsi_dcs_exit_sleep_mode(ctx->dsi);
 	msleep(120);
 	mipi_dsi_dcs_set_display_on(ctx->dsi);
-	rm69220_set_brightness(ctx, 1024);
-	ctx->prepared = true;
-	ctx->enabled = false;
-	return 0;
-
-	gpiod_set_value_cansleep(ctx->vddi_en_gpio, 1);
-	usleep_range(1000, 5000);
-	gpiod_set_value_cansleep(ctx->dvdd_en_gpio, 1);
-	usleep_range(1000, 5000);
-	gpiod_set_value_cansleep(ctx->vci_en_gpio, 1);
-	usleep_range(5000, 10000);
-	rm69220_reset(ctx);
-
-	for (i = 0; i < ctx->variant->num_init_cmds; i++) {
-		const struct rm69220_cmd *c = &ctx->variant->init_cmds[i];
-
-		if (c->gen)
-			ret = mipi_dsi_generic_write(ctx->dsi, c->data, c->len);
-		else
-			ret = mipi_dsi_dcs_write_buffer(ctx->dsi, c->data, c->len);
-		if (ret < 0) {
-			dev_err(&ctx->dsi->dev, "init cmd %zu failed: %d\n", i, ret);
-			goto err_power_off;
-		}
-		if (c->delay_ms)
-			msleep(c->delay_ms);
-	}
-
-	{
-		u8 id[3] = { 0 };
-		int id_ret = mipi_dsi_dcs_read(ctx->dsi, MIPI_DCS_GET_DISPLAY_ID, id, sizeof(id));
-		dev_info(&ctx->dsi->dev, "rm69220 panel ID read (%d): %*ph\n", id_ret, 3, id);
-	}
 	rm69220_set_brightness(ctx, backlight_get_brightness(ctx->backlight));
 
 	ctx->prepared = true;
 	ctx->enabled = false;
 	return 0;
-
-err_power_off:
-	rm69220_power_off(ctx);
-	return ret;
 }
 
 static int rm69220_enable(struct drm_panel *panel)
 {
 	struct rm69220 *ctx = to_rm69220(panel);
 
-	ctx->enabled = true; return 0;
+	if (ctx->enabled)
+		return 0;
 
 	ctx->enabled = true;
 	return backlight_enable(ctx->backlight);
@@ -501,7 +467,8 @@ static int rm69220_disable(struct drm_panel *panel)
 	struct rm69220 *ctx = to_rm69220(panel);
 	int ret;
 
-	ctx->enabled = false; return 0;
+	if (!ctx->enabled)
+		return 0;
 
 	ret = backlight_disable(ctx->backlight);
 	ctx->enabled = false;
@@ -512,13 +479,14 @@ static int rm69220_unprepare(struct drm_panel *panel)
 {
 	struct rm69220 *ctx = to_rm69220(panel);
 
-	ctx->prepared = false; return 0;
+	if (!ctx->prepared)
+		return 0;
 
 	mipi_dsi_dcs_set_display_off(ctx->dsi);
 	msleep(20);
 	mipi_dsi_dcs_enter_sleep_mode(ctx->dsi);
 	msleep(120);
-	rm69220_power_off(ctx);
+	/* Keep lk_a rail state intact across blank/unprepare */
 	ctx->prepared = false;
 	return 0;
 }

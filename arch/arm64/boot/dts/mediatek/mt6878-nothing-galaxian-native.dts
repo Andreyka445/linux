@@ -126,7 +126,7 @@
 			vddi-en-gpios = <&pio 32 GPIO_ACTIVE_HIGH>;
 			dvdd-en-gpios = <&pio 193 GPIO_ACTIVE_HIGH>;
 			vci-en-gpios = <&pio 194 GPIO_ACTIVE_HIGH>;
-			raydium,refresh-rate = <60>;
+			raydium,refresh-rate = <120>;
 			status = "okay";
 
 			port {
