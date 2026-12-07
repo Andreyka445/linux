@@ -13,6 +13,7 @@
 #include <linux/of_device.h>
 #include <linux/platform_device.h>
 
+#include "clk-gate.h"
 #include "clk-mtk.h"
 #include "clk-mux.h"
 
@@ -79,6 +80,7 @@
 #define CLK_CFG_20_SET				0x0124
 #define CLK_CFG_20_CLR				0x0128
 #define CLK_AUDDIV_0				0x0320
+#define CLK_AUDDIV_2				0x0328
 #define VLP_CLK_CFG_0				0x0008
 #define VLP_CLK_CFG_0_SET			0x000C
 #define VLP_CLK_CFG_0_CLR			0x0010
@@ -387,6 +389,8 @@ static const struct mtk_fixed_factor top_divs[] = {
 			"msdcpll", 1, 8),
 	FACTOR(CLK_TOP_MSDCPLL_D16, "msdcpll_d16",
 			"msdcpll", 1, 16),
+	FACTOR(CLK_TOP_ARMPLL_26M, "armpll_26m_ck",
+			"None", 1, 1),
 	FACTOR(CLK_TOP_CLKRTC, "clkrtc",
 			"clk32k", 1, 1),
 	FACTOR(CLK_TOP_TCK_26M_MX8, "tck_26m_mx8_ck",
@@ -1746,15 +1750,44 @@ static const struct mtk_composite top_aud_divs[] = {
 		"apll_td_m_sel"/* parent */, 0x0320/* pdn ofs */,
 		13/* pdn bit */, CLK_AUDDIV_5/* ofs */, 8/* width */,
 		8/* lsb */),
+	DIV_GATE(CLK_TOP_APLL12_DIV_SI1, "apll12_div_si1",
+		"apll_SI1_m_sel", CLK_AUDDIV_0, 1,
+		CLK_AUDDIV_2, 8, 8),
+};
+
+static const struct mtk_gate_regs top_cg_regs = {
+	.set_ofs = 0x320,
+	.clr_ofs = 0x320,
+	.sta_ofs = 0x320,
+};
+
+#define GATE_TOP(_id, _name, _parent, _shift) { \
+		.id = _id, \
+		.name = _name, \
+		.parent_name = _parent, \
+		.regs = &top_cg_regs, \
+		.shift = _shift, \
+		.ops = &mtk_clk_gate_ops_no_setclr, \
+	}
+
+static const struct mtk_gate top_clks[] = {
+	GATE_TOP(CLK_TOP_APLL12_DIV_SI2, "apll12_div_si2", "aud_1_ck", 2),
+	GATE_TOP(CLK_TOP_APLL12_DIV_SI4, "apll12_div_si4", "aud_1_ck", 4),
+	GATE_TOP(CLK_TOP_APLL12_DIV_SO1, "apll12_div_so1", "aud_1_ck", 7),
+	GATE_TOP(CLK_TOP_APLL12_DIV_SO2, "apll12_div_so2", "aud_1_ck", 8),
+	GATE_TOP(CLK_TOP_APLL12_DIV_SO4, "apll12_div_so4", "aud_1_ck", 10),
+	GATE_TOP(CLK_TOP_APLL12_DIV_FMI2S, "apll12_div_fmi2s", "aud_1_ck", 12),
 };
 
 static const struct mtk_clk_desc topck_desc = {
+	.clks = top_clks,
+	.num_clks = ARRAY_SIZE(top_clks),
 	.factor_clks = top_divs,
 	.num_factor_clks = ARRAY_SIZE(top_divs),
 	.mux_clks = top_muxes,
 	.num_mux_clks = ARRAY_SIZE(top_muxes),
-	//.composite_clks = top_aud_divs,
-	//.num_composite_clks = ARRAY_SIZE(top_aud_divs)
+	.composite_clks = top_aud_divs,
+	.num_composite_clks = ARRAY_SIZE(top_aud_divs),
 };
 
 static const struct of_device_id of_match_clk_mt6878_ck[] = {
