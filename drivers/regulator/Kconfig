@@ -944,6 +944,13 @@ config REGULATOR_MT6360
 	  2-channel buck with Thermal Shutdown and Overload Protection
 	  6-channel High PSRR and Low Dropout LDO.
 
+config REGULATOR_MT6363
+	tristate "MediaTek MT6363 connectivity regulators"
+	depends on MFD_MT6363
+	help
+	  Enable the VCN13 and VRFIO18 LDOs used by the MT6878
+	  connectivity subsystem.
+
 config REGULATOR_MT6369
 	tristate "MediaTek MT6369 PMIC regulators"
 	depends on MFD_MT6369

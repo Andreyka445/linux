@@ -9,6 +9,22 @@ main_pmic: pmic@4 {
 	interrupt-controller;
 	#interrupt-cells = <2>;
 
+	regulators {
+		compatible = "mediatek,mt6363-regulator";
+
+		mt6363_vcn13: vcn13 {
+			regulator-name = "mt6363-vcn13";
+			regulator-min-microvolt = <900000>;
+			regulator-max-microvolt = <1810000>;
+		};
+
+		mt6363_vrfio18: vrfio18 {
+			regulator-name = "mt6363-vrfio18";
+			regulator-min-microvolt = <600000>;
+			regulator-max-microvolt = <2100000>;
+		};
+	};
+
 	mt6363-consys {
 		compatible = "mediatek,mt6363-consys";
 	};

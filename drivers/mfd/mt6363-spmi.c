@@ -54,6 +54,10 @@ static const struct mfd_cell mt6363_cells[] = {
 		.name = "mt6363-consys",
 		.of_compatible = "mediatek,mt6363-consys",
 	},
+	{
+		.name = "mt6363-regulator",
+		.of_compatible = "mediatek,mt6363-regulator",
+	},
 };
 
 static void mt6363_irq_enable(struct irq_data *data)
