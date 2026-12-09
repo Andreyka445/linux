@@ -21,7 +21,7 @@
 	};
 
 	chosen {
-		bootargs = "clk_ignore_unused console=tty0 loglevel=7 ignore_loglevel printk.devkmsg=on";
+		bootargs = "clk_ignore_unused console=tty0 loglevel=4 printk.devkmsg=on";
 		#address-cells = <2>;
 		#size-cells = <2>;
 		ranges;
@@ -214,6 +214,11 @@
 	mt6685_mfd: pmic@9 {
 		compatible = "mediatek,mt6685";
 		reg = <0x9 SPMI_USID>;
+
+		mt6685_rtc: rtc {
+			compatible = "mediatek,mt6685-rtc";
+			base = <0x580>;
+		};
 	};
 };
 
