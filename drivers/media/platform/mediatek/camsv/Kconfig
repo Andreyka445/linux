@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config VIDEO_MEDIATEK_CAMSV
+	tristate "MediaTek MT6878 CAMSV and SENINF V4L2 driver"
+	depends on VIDEO_DEV
+	depends on ARCH_MEDIATEK || COMPILE_TEST
+	select VIDEOBUF2_DMA_CONTIG
+	select V4L2_ASYNC
+	select MEDIA_CONTROLLER
+	select VIDEO_V4L2_SUBDEV_API
+	help
+	  Support for MediaTek MT6878 SENINF and CAMSV5 V4L2 capture driver.
