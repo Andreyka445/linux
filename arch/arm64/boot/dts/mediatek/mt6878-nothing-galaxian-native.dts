@@ -150,17 +150,6 @@
 
 #include "mt6878-native-display-dma.dtsi"
 
-&smi_disp_common {
-	/delete-property/ power-domains;
-	status = "disabled";
-};
 
-&smi_larb0 {
-	/delete-property/ power-domains;
-	status = "disabled";
-};
 
-&disp_iommu {
-	/delete-property/ power-domains;
-	status = "disabled";
-};
+#include "mt6878-galaxian-camera.dtsi"
