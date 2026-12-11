@@ -22,6 +22,12 @@
 #define MT6878_MMSYS_PROT_SET		0x0c14
 #define MT6878_MMSYS_PROT_CLR		0x0c18
 #define MT6878_MMSYS_PROT_STA		0x0c1c
+#define MT6878_MMSYS_PROT_1_SET		0x0c24
+#define MT6878_MMSYS_PROT_1_CLR		0x0c28
+#define MT6878_MMSYS_PROT_1_STA		0x0c2c
+#define MT6878_MMSYS_PROT_CAM_MAIN	(BIT(29) | BIT(30))
+#define MT6878_MMSYS_PROT_CAM_VCORE_0	BIT(31)
+#define MT6878_MMSYS_PROT_CAM_VCORE_1	(BIT(9) | BIT(10))
 
 static enum scpsys_bus_prot_block scpsys_bus_prot_blocks_mt6878[] = {
 	BUS_PROT_BLOCK_INFRA,
@@ -91,7 +97,49 @@ scpsys_domain_data_mt6878[MT6878_POWER_DOMAIN_NR] = {
 					MT6878_MMSYS_PROT_CLR,
 					MT6878_MMSYS_PROT_STA),
 		},
+		.caps = MTK_SCPD_STATUS_IN_CTL | MTK_SCPD_ALWAYS_ON,
+	},
+	[MT6878_POWER_DOMAIN_CSI_RX] = {
+		.name = "csi-rx",
+		.sta_mask = GENMASK(31, 30),
+		.ctl_offs = 0x0e9c,
+		.pwr_sta_offs = 0x0e9c,
+		.pwr_sta2nd_offs = 0x0e9c,
 		.caps = MTK_SCPD_STATUS_IN_CTL,
+	},
+	[MT6878_POWER_DOMAIN_CAM_VCORE] = {
+		.name = "cam-vcore",
+		.sta_mask = GENMASK(31, 30),
+		.ctl_offs = 0x0e5c,
+		.pwr_sta_offs = 0x0e5c,
+		.pwr_sta2nd_offs = 0x0e5c,
+		.bp_cfg = {
+			BUS_PROT_WR_IGN(INFRA, MT6878_MMSYS_PROT_CAM_VCORE_0,
+					MT6878_MMSYS_PROT_SET,
+					MT6878_MMSYS_PROT_CLR,
+					MT6878_MMSYS_PROT_STA),
+			BUS_PROT_WR_IGN(INFRA, MT6878_MMSYS_PROT_CAM_VCORE_1,
+					MT6878_MMSYS_PROT_1_SET,
+					MT6878_MMSYS_PROT_1_CLR,
+					MT6878_MMSYS_PROT_1_STA),
+		},
+		.caps = MTK_SCPD_STATUS_IN_CTL | MTK_SCPD_ALWAYS_ON,
+	},
+	[MT6878_POWER_DOMAIN_CAM_MAIN] = {
+		.name = "cam-main",
+		.sta_mask = GENMASK(31, 30),
+		.ctl_offs = 0x0e48,
+		.pwr_sta_offs = 0x0e48,
+		.pwr_sta2nd_offs = 0x0e48,
+		.sram_pdn_bits = BIT(8),
+		.sram_pdn_ack_bits = BIT(12),
+		.bp_cfg = {
+			BUS_PROT_WR_IGN(INFRA, MT6878_MMSYS_PROT_CAM_MAIN,
+					MT6878_MMSYS_PROT_SET,
+					MT6878_MMSYS_PROT_CLR,
+					MT6878_MMSYS_PROT_STA),
+		},
+		.caps = MTK_SCPD_STATUS_IN_CTL | MTK_SCPD_ALWAYS_ON,
 	},
 };
 
