@@ -147,6 +147,10 @@
 #define TF_PORT_TO_ADDR_MT8173		BIT(18)
 #define INT_ID_PORT_WIDTH_6		BIT(19)
 #define CFG_IFA_MASTER_IN_ATF		BIT(20)
+#define HYP_MMU_TYPE2			BIT(21)
+
+#define HYP_PMM_GET_HYPMMU_TYPE2_EN	0xBB00FFA4
+#define HYP_PMM_HYPMMU_TYPE2_INV	0xBB00FFA7
 
 #define MTK_IOMMU_HAS_FLAG_MASK(pdata, _x, mask)	\
 				((((pdata)->flags) & (mask)) == (_x))
@@ -199,6 +203,7 @@ struct mtk_iommu_plat_data {
 	enum mtk_iommu_plat	m4u_plat;
 	u32			flags;
 	u32			inv_sel_reg;
+	u32			tab_id;
 
 	char			*pericfg_comp_str;
 	struct list_head	*hw_list;
@@ -386,6 +391,41 @@ static void mtk_iommu_tlb_flush_all(struct mtk_iommu_data *data)
 	writel_relaxed(F_ALL_INVLD, base + REG_MMU_INVALIDATE);
 	wmb(); /* Make sure the tlb flush all done */
 	spin_unlock_irqrestore(&bank->tlb_lock, flags);
+}
+
+static bool hypmmu_type2_en;
+
+static bool mtee_hypmmu_type2_enabled(void)
+{
+	struct arm_smccc_res smc_res;
+
+	if (hypmmu_type2_en)
+		return true;
+
+	arm_smccc_smc(HYP_PMM_GET_HYPMMU_TYPE2_EN, 0, 0, 0, 0, 0, 0, 0, &smc_res);
+	if (smc_res.a0 == 1) {
+		hypmmu_type2_en = true;
+		pr_info("mtk_iommu: hyp-mmu type2 enabled\n");
+		return true;
+	}
+	return false;
+}
+
+static void mtee_hypmmu_type2_inv(unsigned long iova, size_t size, u32 tab_id)
+{
+	struct arm_smccc_res smc_res;
+	u32 sa, ea;
+
+	if (!size)
+		return;
+
+	sa = MTK_IOMMU_TLB_ADDR(iova);
+	ea = MTK_IOMMU_TLB_ADDR(iova + size - 1);
+
+	arm_smccc_smc(HYP_PMM_HYPMMU_TYPE2_INV, sa, ea, tab_id, 0, 0, 0, 0, &smc_res);
+	if (smc_res.a0)
+		pr_warn_ratelimited("mtk_iommu: hypmmu_type2_inv failed: %lu (iova=0x%lx, size=0x%zx)\n",
+				    smc_res.a0, iova, size);
 }
 
 static void mtk_iommu_tlb_flush_range_sync(unsigned long iova, size_t size,
@@ -670,6 +710,10 @@ static int mtk_iommu_domain_finalise(struct mtk_iommu_domain *dom,
 	else
 		dom->cfg.oas = 35;
 
+	if (MTK_IOMMU_HAS_FLAG(data->plat_data, HYP_MMU_TYPE2) &&
+	    mtee_hypmmu_type2_enabled())
+		dom->cfg.coherent_walk = true;
+
 	dom->iop = alloc_io_pgtable_ops(ARM_V7S, &dom->cfg, data);
 	if (!dom->iop) {
 		dev_err(data->dev, "Failed to alloc io pgtable\n");
@@ -833,6 +877,11 @@ static void mtk_iommu_iotlb_sync(struct iommu_domain *domain,
 	struct mtk_iommu_domain *dom = to_mtk_domain(domain);
 	size_t length = gather->end - gather->start + 1;
 
+	if (hypmmu_type2_en && dom->bank &&
+	    MTK_IOMMU_HAS_FLAG(dom->bank->parent_data->plat_data, HYP_MMU_TYPE2))
+		mtee_hypmmu_type2_inv(gather->start, length,
+				      dom->bank->parent_data->plat_data->tab_id);
+
 	mtk_iommu_tlb_flush_range_sync(gather->start, length, dom->bank);
 }
 
@@ -840,6 +889,11 @@ static int mtk_iommu_sync_map(struct iommu_domain *domain, unsigned long iova,
 			      size_t size)
 {
 	struct mtk_iommu_domain *dom = to_mtk_domain(domain);
+
+	if (hypmmu_type2_en && dom->bank &&
+	    MTK_IOMMU_HAS_FLAG(dom->bank->parent_data->plat_data, HYP_MMU_TYPE2))
+		mtee_hypmmu_type2_inv(iova, size,
+				      dom->bank->parent_data->plat_data->tab_id);
 
 	mtk_iommu_tlb_flush_range_sync(iova, size, dom->bank);
 	return 0;
@@ -890,7 +944,7 @@ static struct iommu_device *mtk_iommu_probe_device(struct device *dev)
 	}
 	larbdev = data->larb_imu[larbid].dev;
 	if (!larbdev)
-		return ERR_PTR(-EINVAL);
+		return ERR_PTR(-EPROBE_DEFER);
 
 	link = device_link_add(dev, larbdev,
 			       DL_FLAG_PM_RUNTIME | DL_FLAG_STATELESS);
@@ -1576,7 +1630,8 @@ static const struct mtk_iommu_plat_data mt6893_data = {
 static const struct mtk_iommu_plat_data mt6878_data = {
 	.m4u_plat       = M4U_MT6878,
 	.flags          = OUT_ORDER_WR_EN | IOVA_34_EN | PGTABLE_PA_35_EN |
-			  MTK_IOMMU_TYPE_MM,
+			  MTK_IOMMU_TYPE_MM | HYP_MMU_TYPE2,
+	.tab_id         = 0,
 	.inv_sel_reg    = REG_MMU_INV_SEL_GEN2,
 	.banks_num      = 1,
 	.banks_enable   = {true},
