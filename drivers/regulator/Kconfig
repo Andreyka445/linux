@@ -1831,4 +1831,13 @@ config REGULATOR_QCOM_LABIBB
 	  boost regulator and IBB can be used as a negative boost regulator
 	  for LCD display panel.
 
+
+config REGULATOR_ET5924A
+	tristate "ETEK ET5924A camera LDO regulator"
+	depends on I2C
+	select REGMAP_I2C
+	help
+	  Say y here to support ETEK ET5924A / DIOO DIO8016 4-channel
+	  camera LDO regulator over I2C.
+
 endif
