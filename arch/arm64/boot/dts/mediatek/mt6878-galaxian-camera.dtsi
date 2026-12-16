@@ -418,6 +418,9 @@
 		compatible = "galaxycore,gc16b3";
 		reg = <0x10>;
 
+		orientation = <0>;
+		rotation = <90>;
+
 		pinctrl-names = "default";
 		pinctrl-0 = <&camera_pins_cam1_mclk>;
 
@@ -453,6 +456,9 @@
 		compatible = "galaxycore,gc08a8";
 		reg = <0x31>;
 
+		orientation = <1>;
+		rotation = <270>;
+
 		pinctrl-names = "default";
 		pinctrl-0 = <&camera_pins_cam2_mclk>;
 
@@ -487,6 +493,9 @@
 	sensor0: camera-sensor@2d {
 		compatible = "samsung,s5kgn9";
 		reg = <0x2d>;
+
+		orientation = <1>;
+		rotation = <90>;
 
 		pinctrl-names = "default";
 		pinctrl-0 = <&camera_pins_cam0_mclk>;
@@ -524,6 +533,9 @@
 	sensor3: camera-sensor@37 {
 		compatible = "galaxycore,gc02m1";
 		reg = <0x37>;
+
+		orientation = <1>;
+		rotation = <270>;
 
 		pinctrl-names = "default";
 		pinctrl-0 = <&camera_pins_cam3_mclk>;
