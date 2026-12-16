@@ -49,6 +49,10 @@
 #define LVTS_MSR1(__base)		(__base + 0x0094)
 #define LVTS_MSR2(__base)		(__base + 0x0098)
 #define LVTS_MSR3(__base)		(__base + 0x009C)
+#define LVTS_ATP0(__base)		(__base + 0x0070)
+#define LVTS_ATP1(__base)		(__base + 0x0074)
+#define LVTS_ATP2(__base)		(__base + 0x0078)
+#define LVTS_ATP3(__base)		(__base + 0x007C)
 #define LVTS_IMMD0(__base)		(__base + 0x00A0)
 #define LVTS_IMMD1(__base)		(__base + 0x00A4)
 #define LVTS_IMMD2(__base)		(__base + 0x00A8)
@@ -91,6 +95,7 @@
 
 #define LVTS_MSR_IMMEDIATE_MODE		0
 #define LVTS_MSR_FILTERED_MODE		1
+#define LVTS_MSR_ATP_MODE		2
 
 #define LVTS_MSR_READ_TIMEOUT_US	400
 #define LVTS_MSR_READ_WAIT_US		(LVTS_MSR_READ_TIMEOUT_US / 2)
@@ -158,6 +163,7 @@ struct lvts_sensor {
 	int low_thresh;
 	int high_thresh;
 	int coeff_a;
+	bool valid_seen;
 };
 
 struct lvts_ctrl {
@@ -359,7 +365,16 @@ static int lvts_get_temp(struct thermal_zone_device *tz, int *temp)
 	 * functionning temperature and directly jump to a system
 	 * shutdown.
 	 */
-	if (rc)
+	if (!rc)
+		lvts_sensor->valid_seen = true;
+
+	/*
+	 * On some SoCs the firmware takes the controllers over while the core
+	 * rail sleeps in idle and reads the measurements itself, which clears
+	 * the valid bit. The controller keeps measuring: once it has been
+	 * seen initialized, a raw temperature without the valid bit is good.
+	 */
+	if (rc && !(lvts_sensor->valid_seen && (value & 0xffff)))
 		return -EAGAIN;
 
 	*temp = lvts_raw_to_temp(lvts_ctrl, lvts_sensor, value & 0xFFFF);
@@ -638,6 +653,13 @@ static int lvts_sensor_init(struct device *dev, struct lvts_ctrl *lvts_ctrl,
 		LVTS_IMMD3(lvts_ctrl->base)
 	};
 
+	void __iomem *atp_regs[] = {
+		LVTS_ATP0(lvts_ctrl->base),
+		LVTS_ATP1(lvts_ctrl->base),
+		LVTS_ATP2(lvts_ctrl->base),
+		LVTS_ATP3(lvts_ctrl->base)
+	};
+
 	int i;
 
 	lvts_for_each_valid_sensor(i, lvts_ctrl_data) {
@@ -673,8 +695,12 @@ static int lvts_sensor_init(struct device *dev, struct lvts_ctrl *lvts_ctrl,
 		/*
 		 * Each sensor has its own register address to read from.
 		 */
-		lvts_sensor[i].msr = lvts_ctrl_data->mode == LVTS_MSR_IMMEDIATE_MODE ?
-			imm_regs[i] : msr_regs[i];
+		if (lvts_ctrl_data->mode == LVTS_MSR_IMMEDIATE_MODE)
+			lvts_sensor[i].msr = imm_regs[i];
+		else if (lvts_ctrl_data->mode == LVTS_MSR_ATP_MODE)
+			lvts_sensor[i].msr = atp_regs[i];
+		else
+			lvts_sensor[i].msr = msr_regs[i];
 
 		lvts_sensor[i].low_thresh = INT_MIN;
 		lvts_sensor[i].high_thresh = INT_MIN;
@@ -1585,7 +1611,14 @@ static const struct lvts_ctrl_data mt6878_lvts_gpu_data_ctrl[] = {
 		},
 		VALID_SENSOR_MAP(1, 0, 0, 0),
 		.offset = 0x0,
-		.mode = LVTS_MSR_FILTERED_MODE,
+		/*
+		 * The GPU controller sits in the MFG power domain: it is reset
+		 * whenever the GPU powers off, and the GPUEB firmware sets it
+		 * up again on power-on in its own way: only the ATP result
+		 * carries the valid bit, and only while the GPU is up. Reads
+		 * fail with -EAGAIN while the GPU is off.
+		 */
+		.mode = LVTS_MSR_ATP_MODE,
 		MT6878_CTRL_SPEED(138),
 	},
 };

@@ -58,9 +58,17 @@ struct mt6375_charger_field {
 	const struct mt6375_charger_range *range;
 };
 
+/*
+ * After the charger has reported a full battery, short top-off bursts (e.g.
+ * after a load peak above the input current limit) keep reporting full.
+ */
+#define MT6375_FULL_HOLD_MS	60000
+
 struct mt6375_charger {
 	struct regmap_field *fields[MT6375_FIELD_MAX];
 	struct power_supply *psy;
+	bool full;
+	unsigned long topoff_start;
 };
 
 static const struct mt6375_charger_range mt6375_aicr_range = {
@@ -199,6 +207,7 @@ static int mt6375_charger_get_status(struct mt6375_charger *charger,
 
 	switch (status) {
 	case MT6375_STATUS_OTG:
+		charger->full = false;
 		value->intval = POWER_SUPPLY_STATUS_DISCHARGING;
 		break;
 	case MT6375_STATUS_VBUS_READY:
@@ -207,14 +216,30 @@ static int mt6375_charger_get_status(struct mt6375_charger *charger,
 	case MT6375_STATUS_FAST_CHARGE:
 	case MT6375_STATUS_EOC:
 	case MT6375_STATUS_BACKGROUND:
-		value->intval = enabled ? POWER_SUPPLY_STATUS_CHARGING :
-					   POWER_SUPPLY_STATUS_NOT_CHARGING;
+		if (!enabled) {
+			charger->full = false;
+			value->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
+			break;
+		}
+		if (charger->full && !charger->topoff_start)
+			charger->topoff_start = jiffies ?: 1;
+		if (charger->full &&
+		    time_before(jiffies, charger->topoff_start +
+				msecs_to_jiffies(MT6375_FULL_HOLD_MS))) {
+			value->intval = POWER_SUPPLY_STATUS_FULL;
+			break;
+		}
+		charger->full = false;
+		value->intval = POWER_SUPPLY_STATUS_CHARGING;
 		break;
 	case MT6375_STATUS_DONE:
+		charger->full = true;
+		charger->topoff_start = 0;
 		value->intval = POWER_SUPPLY_STATUS_FULL;
 		break;
 	case MT6375_STATUS_SLEEP:
 	case MT6375_STATUS_FAULT:
+		charger->full = false;
 		value->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
 		break;
 	default:
