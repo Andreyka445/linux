@@ -618,7 +618,7 @@ static int gc02m1_init_controls(struct gc02m1 *gc02m1)
 	if (ret)
 		return ret;
 
-	v4l2_ctrl_new_std(ctrl_hdlr, &gc02m1_ctrl_ops, V4L2_CID_HFLIP, 0, 1, 1, 1);
+	v4l2_ctrl_new_std(ctrl_hdlr, &gc02m1_ctrl_ops, V4L2_CID_HFLIP, 0, 1, 1, 0);
 	v4l2_ctrl_new_std(ctrl_hdlr, &gc02m1_ctrl_ops, V4L2_CID_VFLIP, 0, 1, 1, 1);
 
 	gc02m1->link_freq = v4l2_ctrl_new_int_menu(ctrl_hdlr, &gc02m1_ctrl_ops,

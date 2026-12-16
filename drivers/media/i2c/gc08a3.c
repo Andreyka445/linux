@@ -1082,9 +1082,9 @@ static int gc08a3_init_controls(struct gc08a3 *gc08a3)
 		return ret;
 
 	gc08a3->hflip = v4l2_ctrl_new_std(ctrl_hdlr, &gc08a3_ctrl_ops,
-					  V4L2_CID_HFLIP, 0, 1, 1, 0);
+					  V4L2_CID_HFLIP, 0, 1, 1, 1);
 	gc08a3->vflip = v4l2_ctrl_new_std(ctrl_hdlr, &gc08a3_ctrl_ops,
-					  V4L2_CID_VFLIP, 0, 1, 1, 0);
+					  V4L2_CID_VFLIP, 0, 1, 1, 1);
 	v4l2_ctrl_cluster(2, &gc08a3->hflip);
 
 	gc08a3->link_freq =
