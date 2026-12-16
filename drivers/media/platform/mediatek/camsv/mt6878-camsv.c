@@ -3,10 +3,11 @@
 #include <linux/delay.h>
 #include <linux/dma-mapping.h>
 #include <linux/interrupt.h>
+#include <linux/iommu.h>
 #include <linux/io.h>
 #include <linux/module.h>
 
-static int fmt_tag1 = 0x01;
+static int fmt_tag1 = 0x11;
 module_param(fmt_tag1, int, 0644);
 static int burst_len;
 module_param(burst_len, int, 0644);
@@ -334,6 +335,38 @@ static void camsv_return_all_buffers(struct mtk_camsv *sv, enum vb2_buffer_state
 	spin_unlock_irqrestore(&sv->irqlock, flags);
 }
 
+struct camsv_bayer_fmt {
+	u32 mbus_code;
+	u32 pix_raw8;
+	u32 pix_raw10p;
+	u32 pix_raw10;
+};
+
+static const struct camsv_bayer_fmt camsv_bayer_fmts[] = {
+	{ MEDIA_BUS_FMT_SRGGB10_1X10, V4L2_PIX_FMT_SRGGB8, V4L2_PIX_FMT_SRGGB10P, V4L2_PIX_FMT_SRGGB10 },
+	{ MEDIA_BUS_FMT_SGRBG10_1X10, V4L2_PIX_FMT_SGRBG8, V4L2_PIX_FMT_SGRBG10P, V4L2_PIX_FMT_SGRBG10 },
+	{ MEDIA_BUS_FMT_SGBRG10_1X10, V4L2_PIX_FMT_SGBRG8, V4L2_PIX_FMT_SGBRG10P, V4L2_PIX_FMT_SGBRG10 },
+	{ MEDIA_BUS_FMT_SBGGR10_1X10, V4L2_PIX_FMT_SBGGR8, V4L2_PIX_FMT_SBGGR10P, V4L2_PIX_FMT_SBGGR10 },
+};
+
+static u32 camsv_bayer_pixfmt(const struct camsv_bayer_fmt *f)
+{
+	if (fmt_tag1 == 0x11)
+		return f->pix_raw8;
+	return (fmt_tag1 == 0x01) ? f->pix_raw10p : f->pix_raw10;
+}
+
+static const struct camsv_bayer_fmt *camsv_find_by_pix(u32 pixfmt)
+{
+	size_t i;
+
+	for (i = 0; i < ARRAY_SIZE(camsv_bayer_fmts); i++) {
+		if (camsv_bayer_pixfmt(&camsv_bayer_fmts[i]) == pixfmt)
+			return &camsv_bayer_fmts[i];
+	}
+	return NULL;
+}
+
 static int camsv_start_streaming(struct vb2_queue *q, unsigned int count)
 {
 	struct mtk_camsv *sv = vb2_get_drv_priv(q);
@@ -417,8 +450,10 @@ static int camsv_start_streaming(struct vb2_queue *q, unsigned int count)
 	if (sv->seninf_sd) {
 		sd_fmt.format.width = sv->pix_fmt.width;
 		sd_fmt.format.height = sv->pix_fmt.height;
-		sd_fmt.format.code = (sv->pix_fmt.pixelformat == V4L2_PIX_FMT_SGRBG10) ?
-			MEDIA_BUS_FMT_SGRBG10_1X10 : MEDIA_BUS_FMT_SRGGB10_1X10;
+		{
+			const struct camsv_bayer_fmt *bf = camsv_find_by_pix(sv->pix_fmt.pixelformat);
+			sd_fmt.format.code = bf ? bf->mbus_code : MEDIA_BUS_FMT_SRGGB10_1X10;
+		}
 		sd_fmt.format.field = V4L2_FIELD_NONE;
 		v4l2_subdev_call(sv->seninf_sd, pad, set_fmt, NULL, &sd_fmt);
 	}
@@ -518,28 +553,22 @@ static int camsv_querycap(struct file *file, void *priv,
 
 static int camsv_enum_fmt(struct file *file, void *priv, struct v4l2_fmtdesc *f)
 {
-	if (f->mbus_code == MEDIA_BUS_FMT_SRGGB10_1X10) {
-		if (f->index == 0) {
-			f->pixelformat = V4L2_PIX_FMT_SRGGB10;
-			return 0;
+	size_t i;
+
+	if (f->mbus_code) {
+		if (f->index != 0)
+			return -EINVAL;
+		for (i = 0; i < ARRAY_SIZE(camsv_bayer_fmts); i++) {
+			if (camsv_bayer_fmts[i].mbus_code == f->mbus_code) {
+				f->pixelformat = camsv_bayer_pixfmt(&camsv_bayer_fmts[i]);
+				return 0;
+			}
 		}
 		return -EINVAL;
 	}
-	if (f->mbus_code == MEDIA_BUS_FMT_SGRBG10_1X10) {
-		if (f->index == 0) {
-			f->pixelformat = V4L2_PIX_FMT_SGRBG10;
-			return 0;
-		}
+	if (f->index >= ARRAY_SIZE(camsv_bayer_fmts))
 		return -EINVAL;
-	}
-	if (f->mbus_code)
-		return -EINVAL;
-	if (f->index == 0)
-		f->pixelformat = V4L2_PIX_FMT_SRGGB10;
-	else if (f->index == 1)
-		f->pixelformat = V4L2_PIX_FMT_SGRBG10;
-	else
-		return -EINVAL;
+	f->pixelformat = camsv_bayer_pixfmt(&camsv_bayer_fmts[f->index]);
 	return 0;
 }
 
@@ -548,8 +577,7 @@ static int camsv_enum_framesizes(struct file *file, void *priv,
 {
 	if (fsize->index != 0)
 		return -EINVAL;
-	if (fsize->pixel_format != V4L2_PIX_FMT_SRGGB10 &&
-	    fsize->pixel_format != V4L2_PIX_FMT_SGRBG10)
+	if (!camsv_find_by_pix(fsize->pixel_format))
 		return -EINVAL;
 	fsize->type = V4L2_FRMSIZE_TYPE_STEPWISE;
 	fsize->stepwise.min_width = 64;
@@ -571,12 +599,14 @@ static int camsv_g_fmt(struct file *file, void *priv, struct v4l2_format *f)
 
 static void camsv_fill_pixfmt(struct v4l2_pix_format *pix)
 {
-	if (pix->pixelformat != V4L2_PIX_FMT_SGRBG10)
-		pix->pixelformat = V4L2_PIX_FMT_SRGGB10;
+	if (!camsv_find_by_pix(pix->pixelformat))
+		pix->pixelformat = camsv_bayer_pixfmt(&camsv_bayer_fmts[0]);
 	pix->width = clamp_t(u32, pix->width, 64, 8192);
 	pix->height = clamp_t(u32, pix->height, 64, 6144);
 	pix->field = V4L2_FIELD_NONE;
-	if (fmt_tag1 == 0x01)
+	if (fmt_tag1 == 0x11)
+		pix->bytesperline = ALIGN(pix->width, 4);
+	else if (fmt_tag1 == 0x01)
 		pix->bytesperline = ALIGN(DIV_ROUND_UP(pix->width * 10, 8), 4);
 	else
 		pix->bytesperline = ALIGN(pix->width * 2, 16);
@@ -666,6 +696,12 @@ static int mtk_camsv_probe(struct platform_device *pdev)
 	struct fwnode_handle *ep;
 	struct v4l2_async_connection *asc;
 	int ret;
+
+	if (of_property_present(pdev->dev.of_node, "iommus") &&
+	    !device_iommu_mapped(&pdev->dev)) {
+		dev_info(&pdev->dev, "IOMMU not ready yet, deferring probe\n");
+		return -EPROBE_DEFER;
+	}
 
 	sv = devm_kzalloc(&pdev->dev, sizeof(*sv), GFP_KERNEL);
 	if (!sv)
