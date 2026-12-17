@@ -842,14 +842,22 @@ static int mt6363_regulator_probe(struct platform_device *pdev)
 	of_node_put(interrupt_parent);
 	fwspec.fwnode = domain->fwnode;
 
-	fwspec.param_count = 3;
-	fwspec.param[0] = sdev->usid;
-	fwspec.param[2] = IRQ_TYPE_LEVEL_HIGH;
+	if (domain->ops->xlate == irq_domain_xlate_twocell) {
+		fwspec.param_count = 2;
+		fwspec.param[1] = IRQ_TYPE_LEVEL_HIGH;
+	} else {
+		fwspec.param_count = 3;
+		fwspec.param[0] = sdev->usid;
+		fwspec.param[2] = IRQ_TYPE_LEVEL_HIGH;
+	}
 
 	for (i = 0; i < ARRAY_SIZE(mt6363_regulators); i++) {
 		info = &mt6363_regulators[i];
 
-		fwspec.param[1] = info->hwirq;
+		if (fwspec.param_count == 2)
+			fwspec.param[0] = info->hwirq;
+		else
+			fwspec.param[1] = info->hwirq;
 		info->virq = irq_create_fwspec_mapping(&fwspec);
 		if (!info->virq)
 			return dev_err_probe(dev, -EINVAL,

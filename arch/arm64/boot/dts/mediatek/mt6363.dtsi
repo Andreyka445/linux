@@ -11,6 +11,7 @@ main_pmic: pmic@4 {
 
 	regulators {
 		compatible = "mediatek,mt6363-regulator";
+		reg = <0x30>;
 
 		mt6363_vcn13: vcn13 {
 			regulator-name = "mt6363-vcn13";
