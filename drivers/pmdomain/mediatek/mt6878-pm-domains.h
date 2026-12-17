@@ -15,9 +15,18 @@
 #define MT6878_MD_PROT_SET		0x0ca4
 #define MT6878_MD_PROT_CLR		0x0ca8
 #define MT6878_MD_PROT_STA		0x0cac
+#define MT6878_INFRA_PROT_0_MD		BIT(11)
+#define MT6878_INFRA_PROT_1_MD		BIT(9)
 #define MT6878_INFRA_PROT_SET		0x0c44
 #define MT6878_INFRA_PROT_CLR		0x0c48
 #define MT6878_INFRA_PROT_STA		0x0c4c
+#define MT6878_INFRA_PROT_1_SET		0x0c54
+#define MT6878_INFRA_PROT_1_CLR		0x0c58
+#define MT6878_INFRA_PROT_1_STA		0x0c5c
+#define MT6878_NEMICFG_PROT_MD		(BIT(6) | BIT(7))
+#define MT6878_NEMICFG_PROT_SET		0x0084
+#define MT6878_NEMICFG_PROT_CLR		0x0088
+#define MT6878_NEMICFG_PROT_STA		0x008c
 #define MT6878_MMSYS_PROT_DISP		(BIT(0) | BIT(1) | BIT(18))
 #define MT6878_MMSYS_PROT_SET		0x0c14
 #define MT6878_MMSYS_PROT_CLR		0x0c18
@@ -31,10 +40,37 @@
 
 static enum scpsys_bus_prot_block scpsys_bus_prot_blocks_mt6878[] = {
 	BUS_PROT_BLOCK_INFRA,
+	BUS_PROT_BLOCK_NEMICFG,
 };
 
 static const struct scpsys_domain_data
 scpsys_domain_data_mt6878[MT6878_POWER_DOMAIN_NR] = {
+	[MT6878_POWER_DOMAIN_MD] = {
+		.name = "md",
+		.sta_mask = BIT(30),
+		.ctl_offs = 0x0e00,
+		.pwr_sta_offs = 0x0e00,
+		.pwr_sta2nd_offs = 0x0e00,
+		.ext_buck_iso_offs = 0x0f24,
+		.ext_buck_iso_mask = GENMASK(1, 0),
+		.bp_cfg = {
+			BUS_PROT_WR(INFRA, MT6878_INFRA_PROT_1_MD,
+				    MT6878_INFRA_PROT_1_SET,
+				    MT6878_INFRA_PROT_1_CLR,
+				    MT6878_INFRA_PROT_1_STA),
+			BUS_PROT_WR(INFRA, MT6878_INFRA_PROT_0_MD,
+				    MT6878_INFRA_PROT_SET,
+				    MT6878_INFRA_PROT_CLR,
+				    MT6878_INFRA_PROT_STA),
+			BUS_PROT_WR(NEMICFG, MT6878_NEMICFG_PROT_MD,
+				    MT6878_NEMICFG_PROT_SET,
+				    MT6878_NEMICFG_PROT_CLR,
+				    MT6878_NEMICFG_PROT_STA),
+		},
+		.caps = MTK_SCPD_MODEM_PWRSEQ | MTK_SCPD_SKIP_RESET_B |
+			MTK_SCPD_EXT_BUCK_ISO | MTK_SCPD_KEEP_DEFAULT_OFF |
+			MTK_SCPD_STATUS_IN_CTL,
+	},
 	[MT6878_POWER_DOMAIN_AUDIO] = {
 		.name = "audio",
 		.sta_mask = GENMASK(31, 30),
