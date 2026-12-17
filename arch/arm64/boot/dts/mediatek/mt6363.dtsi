@@ -18,7 +18,7 @@ main_pmic: pmic@4 {
 			regulator-max-microvolt = <1810000>;
 		};
 
-		mt6363_vrfio18: vrfio18 {
+		mt6363_vrfio18: vrf-io18 {
 			regulator-name = "mt6363-vrfio18";
 			regulator-min-microvolt = <600000>;
 			regulator-max-microvolt = <2100000>;

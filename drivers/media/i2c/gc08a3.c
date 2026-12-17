@@ -51,6 +51,7 @@
 
 #define GC08A3_REG_CHIP_ID CCI_REG16(0x03f0)
 #define GC08A3_CHIP_ID 0x08a3
+#define GC08A8_CHIP_ID 0x08a8
 
 #define GC08A3_NATIVE_WIDTH 3264
 #define GC08A3_NATIVE_HEIGHT 2448
@@ -1082,9 +1083,9 @@ static int gc08a3_init_controls(struct gc08a3 *gc08a3)
 		return ret;
 
 	gc08a3->hflip = v4l2_ctrl_new_std(ctrl_hdlr, &gc08a3_ctrl_ops,
-					  V4L2_CID_HFLIP, 0, 1, 1, 0);
+					  V4L2_CID_HFLIP, 0, 1, 1, 1);
 	gc08a3->vflip = v4l2_ctrl_new_std(ctrl_hdlr, &gc08a3_ctrl_ops,
-					  V4L2_CID_VFLIP, 0, 1, 1, 0);
+					  V4L2_CID_VFLIP, 0, 1, 1, 1);
 	v4l2_ctrl_cluster(2, &gc08a3->hflip);
 
 	gc08a3->link_freq =
@@ -1161,8 +1162,12 @@ error_ctrls:
 
 static int gc08a3_identify_module(struct gc08a3 *gc08a3)
 {
+	u16 expected_id = (uintptr_t)device_get_match_data(gc08a3->dev);
 	u64 val;
 	int ret;
+
+	if (!expected_id)
+		expected_id = GC08A3_CHIP_ID;
 
 	ret = cci_read(gc08a3->regmap, GC08A3_REG_CHIP_ID, &val, NULL);
 	if (ret) {
@@ -1170,11 +1175,13 @@ static int gc08a3_identify_module(struct gc08a3 *gc08a3)
 		return ret;
 	}
 
-	if (val != GC08A3_CHIP_ID) {
+	if (val != expected_id) {
 		dev_err(gc08a3->dev, "chip id mismatch: 0x%x!=0x%llx",
-			GC08A3_CHIP_ID, val);
+			expected_id, val);
 		return -ENXIO;
 	}
+
+	dev_info(gc08a3->dev, "identified chip id 0x%04llx\n", val);
 
 	return 0;
 }
@@ -1200,8 +1207,7 @@ static int gc08a3_probe(struct i2c_client *client)
 		return dev_err_probe(dev, PTR_ERR(gc08a3->regmap),
 				     "failed to init CCI\n");
 
-	gc08a3->xclk = devm_v4l2_sensor_clk_get_legacy(dev, NULL, true,
-						       GC08A3_DEFAULT_CLK_FREQ);
+	gc08a3->xclk = devm_v4l2_sensor_clk_get(dev, NULL);
 	if (IS_ERR(gc08a3->xclk))
 		return dev_err_probe(dev, PTR_ERR(gc08a3->xclk),
 				     "failed to get xclk\n");
@@ -1302,7 +1308,8 @@ static void gc08a3_remove(struct i2c_client *client)
 }
 
 static const struct of_device_id gc08a3_of_match[] = {
-	{ .compatible = "galaxycore,gc08a3" },
+	{ .compatible = "galaxycore,gc08a3", .data = (void *)(uintptr_t)GC08A3_CHIP_ID },
+	{ .compatible = "galaxycore,gc08a8", .data = (void *)(uintptr_t)GC08A8_CHIP_ID },
 	{}
 };
 MODULE_DEVICE_TABLE(of, gc08a3_of_match);
