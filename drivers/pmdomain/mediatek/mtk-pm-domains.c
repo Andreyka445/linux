@@ -5,6 +5,7 @@
 #include <linux/arm-smccc.h>
 #include <linux/clk.h>
 #include <linux/clk-provider.h>
+#include <linux/arm-smccc.h>
 #include <linux/init.h>
 #include <linux/io.h>
 #include <linux/iopoll.h>
@@ -17,9 +18,11 @@
 #include <linux/regulator/consumer.h>
 #include <linux/soc/mediatek/infracfg.h>
 #include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc.h>
 
 #include "mt6735-pm-domains.h"
 #include "mt6795-pm-domains.h"
+#include "mt6878-pm-domains.h"
 #include "mt6858-pm-domains.h"
 #include "mt6893-pm-domains.h"
 #include "mt8167-pm-domains.h"
@@ -49,6 +52,8 @@
 #define PWR_CLK_DIS_BIT			BIT(4)
 #define PWR_SRAM_CLKISO_BIT		BIT(5)
 #define PWR_SRAM_ISOINT_B_BIT		BIT(6)
+#define PWR_ACK_BIT			BIT(30)
+#define PWR_ACK_2ND_BIT			BIT(31)
 
 #define PWR_RTFF_SAVE			BIT(24)
 #define PWR_RTFF_NRESTORE		BIT(25)
@@ -72,6 +77,7 @@ struct scpsys_domain {
 	int num_subsys_clks;
 	struct clk_bulk_data *subsys_clks;
 	struct regulator *supply;
+	struct regmap *hwv;
 };
 
 struct scpsys {
@@ -81,6 +87,8 @@ struct scpsys {
 	u8 bus_prot_index[BUS_PROT_BLOCK_COUNT];
 	struct regmap **bus_prot;
 	struct genpd_onecell_data pd_data;
+	spinlock_t hwv_lock;
+	unsigned int infra_req_count;
 	struct generic_pm_domain *domains[];
 };
 
@@ -137,6 +145,170 @@ static int scpsys_sec_infra_power_on(bool on)
 
 	arm_smccc_smc(MTK_SIP_KERNEL_HWCCF_CONTROL, cmd, 0, 0, 0, 0, 0, 0, &res);
 	return res.a0;
+}
+
+
+static int scpsys_regulator_enable(struct regulator *supply);
+static int scpsys_regulator_disable(struct regulator *supply);
+
+static int scpsys_hwv_infra_request(struct scpsys_domain *pd, bool enable)
+{
+	struct scpsys *scpsys = pd->scpsys;
+	struct arm_smccc_res res;
+	unsigned long flags;
+	unsigned long command;
+	int ret = 0;
+
+	if (!MTK_SCPD_CAPS(pd, MTK_SCPD_INFRA_REQ_OPT))
+		return 0;
+
+	spin_lock_irqsave(&scpsys->hwv_lock, flags);
+	if (enable) {
+		if (scpsys->infra_req_count++)
+			goto out;
+		command = 1;
+	} else {
+		if (WARN_ON(!scpsys->infra_req_count)) {
+			ret = -EINVAL;
+			goto out;
+		}
+		if (--scpsys->infra_req_count)
+			goto out;
+		command = 0;
+	}
+
+	arm_smccc_smc(MTK_SIP_KERNEL_HWCCF_CONTROL, command,
+		      0, 0, 0, 0, 0, 0, &res);
+	ret = (long)res.a0;
+	if (ret > 0)
+		ret = -EIO;
+	if (ret) {
+		if (enable)
+			scpsys->infra_req_count--;
+		else
+			scpsys->infra_req_count++;
+	}
+
+out:
+	spin_unlock_irqrestore(&scpsys->hwv_lock, flags);
+	return ret;
+}
+
+static bool scpsys_mt6878_hwv_idle(struct scpsys_domain *pd)
+{
+	u32 status;
+
+	regmap_read(pd->hwv, pd->data->hwv_done_offs, &status);
+	return status & BIT(pd->data->hwv_shift);
+}
+
+static bool scpsys_mt6878_hwv_enable_done(struct scpsys_domain *pd)
+{
+	u32 done, enabled, set_status;
+	u32 mask = BIT(pd->data->hwv_shift);
+
+	regmap_read(pd->hwv, pd->data->hwv_done_offs, &done);
+	regmap_read(pd->hwv, pd->data->hwv_en_offs, &enabled);
+	regmap_read(pd->hwv, pd->data->hwv_set_sta_offs, &set_status);
+
+	return (done & mask) && (enabled & mask) && !(set_status & mask);
+}
+
+static bool scpsys_mt6878_hwv_disable_done(struct scpsys_domain *pd)
+{
+	u32 done, clear_status;
+	u32 mask = BIT(pd->data->hwv_shift);
+
+	regmap_read(pd->hwv, pd->data->hwv_done_offs, &done);
+	regmap_read(pd->hwv, pd->data->hwv_clr_sta_offs, &clear_status);
+
+	return (done & mask) && !(clear_status & mask);
+}
+
+static int scpsys_mt6878_hwv_power_on(struct generic_pm_domain *genpd)
+{
+	struct scpsys_domain *pd = to_scpsys_domain(genpd);
+	u32 mask = BIT(pd->data->hwv_shift);
+	bool done;
+	u32 status;
+	int ret;
+
+	ret = scpsys_hwv_infra_request(pd, true);
+	if (ret)
+		return ret;
+
+	ret = scpsys_regulator_enable(pd->supply);
+	if (ret)
+		goto err_infra;
+
+	ret = clk_bulk_prepare_enable(pd->num_clks, pd->clks);
+	if (ret)
+		goto err_regulator;
+
+	ret = readx_poll_timeout(scpsys_mt6878_hwv_idle, pd, done, done,
+				 MTK_POLL_DELAY_US, MTK_HWV_POLL_TIMEOUT);
+	if (ret)
+		goto err_clocks;
+
+	regmap_write(pd->hwv, pd->data->hwv_set_offs, mask);
+	ret = regmap_read_poll_timeout(pd->hwv, pd->data->hwv_set_offs,
+				       status, status & mask,
+				       MTK_POLL_DELAY_US, MTK_HWV_POLL_TIMEOUT);
+	if (ret)
+		goto err_clocks;
+
+	ret = readx_poll_timeout(scpsys_mt6878_hwv_enable_done, pd, done, done,
+				 MTK_POLL_DELAY_US, MTK_HWV_POLL_TIMEOUT);
+	if (ret)
+		goto err_clocks;
+
+	return scpsys_hwv_infra_request(pd, false);
+
+err_clocks:
+	clk_bulk_disable_unprepare(pd->num_clks, pd->clks);
+err_regulator:
+	scpsys_regulator_disable(pd->supply);
+err_infra:
+	scpsys_hwv_infra_request(pd, false);
+	return ret;
+}
+
+static int scpsys_mt6878_hwv_power_off(struct generic_pm_domain *genpd)
+{
+	struct scpsys_domain *pd = to_scpsys_domain(genpd);
+	u32 mask = BIT(pd->data->hwv_shift);
+	bool done;
+	u32 status;
+	int ret;
+
+	ret = scpsys_hwv_infra_request(pd, true);
+	if (ret)
+		return ret;
+
+	ret = readx_poll_timeout(scpsys_mt6878_hwv_idle, pd, done, done,
+				 MTK_POLL_DELAY_US, MTK_HWV_POLL_TIMEOUT);
+	if (ret)
+		goto out_infra;
+
+	regmap_write(pd->hwv, pd->data->hwv_clr_offs, mask);
+	ret = regmap_read_poll_timeout(pd->hwv, pd->data->hwv_clr_offs,
+				       status, !(status & mask),
+				       MTK_POLL_DELAY_US, MTK_HWV_POLL_TIMEOUT);
+	if (ret)
+		goto out_infra;
+
+	usleep_range(100, 200);
+	ret = readx_poll_timeout(scpsys_mt6878_hwv_disable_done, pd, done, done,
+				 MTK_POLL_DELAY_US, MTK_HWV_POLL_TIMEOUT);
+	if (ret)
+		goto out_infra;
+
+	clk_bulk_disable_unprepare(pd->num_clks, pd->clks);
+	scpsys_regulator_disable(pd->supply);
+
+out_infra:
+	scpsys_hwv_infra_request(pd, false);
+	return ret;
 }
 
 static int scpsys_sram_enable(struct scpsys_domain *pd)
@@ -872,7 +1044,7 @@ generic_pm_domain *scpsys_add_one_domain(struct scpsys *scpsys, struct device_no
 		domain_data = &scpsys->soc_data->domains_data[id];
 		hwv_domain_data = NULL;
 
-		if (domain_data->sta_mask == 0) {
+		if (!domain_data->sta_mask && !(domain_data->caps & MTK_SCPD_HWV_OPS)) {
 			dev_err(scpsys->dev, "%pOF: undefined domain id %d\n", node, id);
 			return ERR_PTR(-EINVAL);
 		}
@@ -899,6 +1071,13 @@ generic_pm_domain *scpsys_add_one_domain(struct scpsys *scpsys, struct device_no
 	pd->data = domain_data;
 	pd->hwv_data = hwv_domain_data;
 	pd->scpsys = scpsys;
+	if (MTK_SCPD_CAPS(pd, MTK_SCPD_HWV_OPS)) {
+		pd->hwv = syscon_regmap_lookup_by_phandle(node, "mediatek,hardware-voter");
+		if (IS_ERR(pd->hwv))
+			return dev_err_cast_probe(scpsys->dev, pd->hwv,
+						  "%pOF: failed to get hardware voter\n",
+						  node);
+	}
 
 	if (MTK_SCPD_CAPS(pd, MTK_SCPD_DOMAIN_SUPPLY)) {
 		pd->supply = devm_of_regulator_get_optional(scpsys->dev, node, "domain");
@@ -974,8 +1153,13 @@ generic_pm_domain *scpsys_add_one_domain(struct scpsys *scpsys, struct device_no
 		pd->genpd.name = node->name;
 
 	if (scpsys->soc_data->type == SCPSYS_MTCMOS_TYPE_DIRECT_CTL) {
-		pd->genpd.power_off = scpsys_power_off;
-		pd->genpd.power_on = scpsys_power_on;
+		if (MTK_SCPD_CAPS(pd, MTK_SCPD_HWV_OPS)) {
+			pd->genpd.power_off = scpsys_mt6878_hwv_power_off;
+			pd->genpd.power_on = scpsys_mt6878_hwv_power_on;
+		} else {
+			pd->genpd.power_off = scpsys_power_off;
+			pd->genpd.power_on = scpsys_power_on;
+		}
 	} else {
 		pd->genpd.power_off = scpsys_hwv_power_off;
 		pd->genpd.power_on = scpsys_hwv_power_on;
@@ -1290,6 +1474,10 @@ static const struct of_device_id scpsys_of_match[] = {
 		.data = &mt6795_scpsys_data,
 	},
 	{
+		.compatible = "mediatek,mt6878-power-controller",
+		.data = &mt6878_scpsys_data,
+	},
+	{
 		.compatible = "mediatek,mt6858-power-controller",
 		.data = &mt6858_scpsys_data,
 	},
@@ -1391,6 +1579,7 @@ static int scpsys_probe(struct platform_device *pdev)
 
 	scpsys->dev = dev;
 	scpsys->soc_data = soc;
+	spin_lock_init(&scpsys->hwv_lock);
 
 	scpsys->pd_data.domains = scpsys->domains;
 	scpsys->pd_data.num_domains = num_domains;
