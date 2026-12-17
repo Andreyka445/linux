@@ -24,6 +24,27 @@ main_pmic: pmic@4 {
 			regulator-min-microvolt = <600000>;
 			regulator-max-microvolt = <2100000>;
 		};
+
+		mt6363_vbuck1: vbuck1 {
+			regulator-name = "mt6363-vbuck1";
+			regulator-min-microvolt = <500000>;
+			regulator-max-microvolt = <1193750>;
+			regulator-always-on;
+		};
+
+		mt6363_vbuck2: vbuck2 {
+			regulator-name = "mt6363-vbuck2";
+			regulator-min-microvolt = <500000>;
+			regulator-max-microvolt = <1193750>;
+			regulator-always-on;
+		};
+
+		mt6363_vsram_modem: vsram-modem {
+			regulator-name = "mt6363-vsram-modem";
+			regulator-min-microvolt = <400000>;
+			regulator-max-microvolt = <1193750>;
+			regulator-always-on;
+		};
 	};
 
 	mt6363-consys {

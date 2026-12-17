@@ -303,6 +303,7 @@
 		infracfg_ao: syscon@10001000 {
 			compatible = "mediatek,mt6878-infracfg-ao", "syscon";
 			reg = <0x10001000 0x1000>;
+			#clock-cells = <1>;
 		};
 
 		pio: pinctrl {
@@ -937,6 +938,11 @@
 			};
 		};
 
+		nemicfg: syscon@10270000 {
+			compatible = "mediatek,mt6878-nemicfg_ao_mem_reg_bus", "syscon";
+			reg = <0x10270000 0x1000>;
+		};
+
 		scpsys: syscon@1c001000 {
 			compatible = "mediatek,mt6878-scpsys", "syscon", "simple-mfd";
 			reg = <0x1c001000 0x1000>;
@@ -946,7 +952,12 @@
 				#address-cells = <1>;
 				#size-cells = <0>;
 				#power-domain-cells = <1>;
-				access-controllers = <&infracfg_ao>;
+				access-controllers = <&infracfg_ao>, <&nemicfg>;
+
+				power-domain@MT6878_POWER_DOMAIN_MD {
+					reg = <MT6878_POWER_DOMAIN_MD>;
+					#power-domain-cells = <0>;
+				};
 
 				power-domain@MT6878_POWER_DOMAIN_AUDIO {
 					reg = <MT6878_POWER_DOMAIN_AUDIO>;
@@ -977,6 +988,79 @@
 				mode-meta = <0x7>;
 				mode-rpmbpk = <0x8>;
 			};
+		};
+
+		dpmaif: dpmaif@10014000 {
+			compatible = "mediatek,dpmaif";
+			reg = <0x10014000 0x1000>,
+			      <0x1022d000 0x1000>,
+			      <0x1022c000 0x1000>,
+			      <0x1022e000 0x1000>;
+			interrupts = <GIC_SPI 238 IRQ_TYPE_LEVEL_HIGH 0>,
+				     <GIC_SPI 259 IRQ_TYPE_LEVEL_HIGH 0>;
+			mediatek,dpmaif-ver = <3>;
+			mediatek,dpmaif-cap = <0x00000004>;
+			mediatek,plat-info = <6878>;
+			clocks = <&infracfg_ao CLK_IFRAO_DPMAIF_MAIN>,
+				 <&infracfg_ao CLK_IFRAO_CLDMA_BCLK>,
+				 <&infracfg_ao CLK_IFRAO_RG_MMW_DPMAIF26M>;
+			clock-names = "infra-dpmaif-clk",
+				      "infra-dpmaif-blk-clk",
+				      "infra-dpmaif-rg-mmw-clk";
+			net-spd-ver = <5>;
+			hw-reset-ver = <1>;
+			dpmaif-infracfg = <&infracfg_ao>;
+		};
+
+		infracfg: infracfg@1020e000 {
+			compatible = "mediatek,infracfg";
+			reg = <0x1020e000 0x1000>;
+		};
+
+		ccifdriver: ccifdriver@10209000 {
+			compatible = "mediatek,ccci_ccif";
+			reg = <0x10209000 0x1000>,
+			      <0x1020a000 0x1000>;
+			mediatek,sram-size = <512>;
+			mediatek,ccif-hw-reset-ver = <1>;
+			mediatek,ccif-hw-reset-bit = <26>;
+			interrupts = <GIC_SPI 228 IRQ_TYPE_LEVEL_HIGH 0>,
+				     <GIC_SPI 229 IRQ_TYPE_LEVEL_HIGH 0>;
+			clocks = <&infracfg_ao CLK_IFRAO_CCIF_AP>,
+				 <&infracfg_ao CLK_IFRAO_CCIF_MD>,
+				 <&infracfg_ao CLK_IFRAO_CCIF1_AP>,
+				 <&infracfg_ao CLK_IFRAO_CCIF1_MD>,
+				 <&infracfg_ao CLK_IFRAO_CCIF4_MD>,
+				 <&infracfg_ao CLK_IFRAO_CCIF5_MD>;
+			clock-names = "infra-ccif-ap",
+				      "infra-ccif-md",
+				      "infra-ccif1-ap",
+				      "infra-ccif1-md",
+				      "infra-ccif4-md",
+				      "infra-ccif5-md";
+		};
+
+		mddriver: mddriver@d180000 {
+			compatible = "mediatek,mddriver";
+			power-domains = <&spm MT6878_POWER_DOMAIN_MD>;
+			mediatek,mdhif-type = <6>;
+			mediatek,ap-plat-info = <6878>;
+			mediatek,md-generation = <6299>;
+			mediatek,offset-epon-md1 = <0x64 0x06>;
+			mediatek,cldma-capability = <14>;
+			mediatek,boot-status-config = <0x1>;
+			reg = <0x0d180000 0x2000>;
+			interrupts = <GIC_SPI 491 IRQ_TYPE_LEVEL_HIGH 0>,
+				     <GIC_SPI 228 IRQ_TYPE_LEVEL_HIGH 0>,
+				     <GIC_SPI 229 IRQ_TYPE_LEVEL_HIGH 0>;
+			ccci-infracfg = <&infracfg_ao>;
+			ccci-topckgen = <&topckgen>;
+			md-vmodem-supply = <&mt6363_vbuck2>;
+			md-vmodem = <800000 800000>;
+			md-vsram-supply = <&mt6363_vsram_modem>;
+			md-vsram = <800000 800000>;
+			md-vdigrf-supply = <&mt6363_vbuck1>;
+			md-vdigrf = <700000 700000>;
 		};
 	};
 
