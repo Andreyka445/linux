@@ -779,7 +779,7 @@ static const struct mtk_disp_ovl_data mt6878_ovl_2l_driver_data = {
 		       BIT(DRM_MODE_BLEND_PIXEL_NONE),
 	.formats = mt8173_formats,
 	.num_formats = ARRAY_SIZE(mt8173_formats),
-	.vblank_irq_mask = OVL_FME_START_INT,
+	.vblank_irq_mask = OVL_FME_CPL_INT,
 	.bypass_shadow = true,
 	.reset_on_start = true,
 	.force_relay = true,
