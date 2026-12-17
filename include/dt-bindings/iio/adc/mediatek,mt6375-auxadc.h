@@ -1,0 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause */
+#ifndef _DT_BINDINGS_MEDIATEK_MT6375_AUXADC_H
+#define _DT_BINDINGS_MEDIATEK_MT6375_AUXADC_H
+
+#define MT6375_AUXADC_BATSNS	0
+#define MT6375_AUXADC_BATON	1
+#define MT6375_AUXADC_VREF	2
+
+#endif

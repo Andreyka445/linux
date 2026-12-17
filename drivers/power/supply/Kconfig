@@ -716,6 +716,14 @@ config CHARGER_MT6360
 	  Average Input Current Regulation, Battery Temperature Sensing,
 	  Over-Temperature Protection, DPDM Detection for BC1.2.
 
+config CHARGER_MT6375
+	tristate "MediaTek MT6375 charger controller"
+	depends on MFD_MT6375
+	select LINEAR_RANGES
+	help
+	  Say Y here to enable control of the charger integrated in the
+	  MediaTek MT6375 PMIC.
+
 config CHARGER_MT6370
 	tristate "MediaTek MT6370 Charger Driver"
 	depends on MFD_MT6370
@@ -1202,5 +1210,13 @@ config MACSMC_POWER
 	  power supply framework.
 
 	  Say Y or M here if you have an Apple Silicon based Mac.
+
+config BATTERY_MT6375_GAUGE_MONITOR
+	tristate "Nothing Tetris MT6375 read-only gauge monitor"
+	depends on IIO && MFD_MT6375
+	select ADC_BATTERY_HELPER
+	help
+	  Register a read-only battery power supply using the MT6375 battery
+	  AUXADC and latched fuel-gauge counters.
 
 endif # POWER_SUPPLY

@@ -360,6 +360,12 @@ config TOUCHSCREEN_EGALAX_SERIAL
 	  To compile this driver as a module, choose M here: the
 	  module will be called egalax_ts_serial.
 
+config TOUCHSCREEN_FT3683G_SPI
+	tristate "FocalTech FT3683G SPI touchscreen"
+	depends on SPI_MASTER
+	help
+	  Say Y here to enable support for FocalTech FT3683G SPI touchscreens.
+
 config TOUCHSCREEN_EXC3000
 	tristate "EETI EXC3000 multi-touch panel support"
 	depends on I2C

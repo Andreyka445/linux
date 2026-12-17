@@ -995,6 +995,12 @@ config REGULATOR_MT6363
 	  This driver supports the control of different power rails of device
 	  through regulator interface.
 
+config REGULATOR_MT6369
+	tristate "MediaTek MT6369 PMIC regulators"
+	depends on MFD_MT6369
+	help
+	  Enable support for voltage regulators on MediaTek MT6369 PMICs.
+
 config REGULATOR_MT6370
 	tristate "MT6370 SubPMIC Regulator"
 	depends on MFD_MT6370

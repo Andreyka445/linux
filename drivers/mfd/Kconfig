@@ -660,6 +660,33 @@ config MFD_HI6421_PMIC
 	  menus in order to enable them.
 	  We communicate with the Hi6421 via memory-mapped I/O.
 
+config MFD_MT6363
+	tristate "MediaTek MT6363 SPMI PMIC"
+	depends on OF
+	depends on SPMI
+	select MFD_CORE
+	select REGMAP_SPMI
+	select IRQ_DOMAIN
+	help
+	  Enable the MediaTek MT6363 SPMI PMIC core and its nested
+	  interrupt controller.
+
+config MFD_MT6369
+	tristate "MediaTek MT6369 SPMI PMIC"
+	depends on OF
+	depends on SPMI
+	select MFD_CORE
+	select REGMAP_SPMI
+	help
+	  Enable support for the MediaTek MT6369 PMIC core on SPMI.
+
+config MFD_MT6375
+	tristate "MediaTek MT6375 PMIC"
+	depends on OF && I2C
+	select REGMAP
+	help
+	  Enable the core regmap for the MediaTek MT6375 companion PMIC.
+
 config MFD_HI6421_SPMI
 	tristate "HiSilicon Hi6421v600 SPMI PMU/Codec IC"
 	depends on OF

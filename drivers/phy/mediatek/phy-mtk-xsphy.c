@@ -437,6 +437,13 @@ static int mtk_phy_power_on(struct phy *phy)
 	if (inst->type == PHY_TYPE_USB2) {
 		u2_phy_instance_power_on(xsphy, inst);
 		u2_phy_slew_rate_calibrate(xsphy, inst);
+		/*
+		 * power_off() drops the session lines (SESSEND, no VBUSVALID),
+		 * e.g. across system suspend: restore the role the consumer
+		 * set, or a device-role port is never enumerated again.
+		 */
+		if (phy->attrs.mode != PHY_MODE_INVALID)
+			u2_phy_instance_set_mode(xsphy, inst, phy->attrs.mode);
 	}
 
 	return 0;
